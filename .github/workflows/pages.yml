@@ -37,10 +37,14 @@ jobs:
       - name: Build local MRD128 cache
         if: ${{ !contains(github.event.head_commit.message, '[spotdxf]') }}
         working-directory: _site
+        env:
+          NODE_OPTIONS: --use-system-ca
         run: node ../scripts/cache-mrd128.mjs
       - name: Build complete MRD126 With Lowlands cache
         if: ${{ !contains(github.event.head_commit.message, '[spotdxf]') }}
         working-directory: _site
+        env:
+          NODE_OPTIONS: --use-system-ca
         run: node ../scripts/cache-mrd126.mjs
       - uses: actions/configure-pages@v5
         with:
