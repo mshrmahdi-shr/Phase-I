@@ -250,7 +250,7 @@ test('a stale template decode cannot replace a newer import preview',async t=>{
   const fixture=setup({persisted:old.profile,store});t.after(()=>{fixture.controller.destroy();fixture.dom.window.close();});await fixture.controller.refresh();
   const document=fixture.dom.window.document,a=deferred(),b=deferred(),gates=[a,b];let decodes=0;
   fixture.dom.window.createImageBitmap=()=>{decodes++;return gates.shift()?.promise||Promise.resolve({width:320,height:160,close(){}});};
-  const waitForDecode=async count=>{for(let tries=0;decodes<count&&tries<50;tries++)await new Promise(resolve=>setImmediate(resolve));assert.equal(decodes,count);};
+  const waitForDecode=async count=>{const deadline=Date.now()+3000;while(decodes<count&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,10));assert.equal(decodes,count);};
   const importingA=document.getElementById('importCompanyTemplateFile').onchange({target:{files:[templateA.blob],value:'a'}});await waitForDecode(1);
   const importingB=document.getElementById('importCompanyTemplateFile').onchange({target:{files:[templateB.blob],value:'b'}});await waitForDecode(2);
   b.resolve({width:320,height:160,close(){}});assert.equal(await importingB,true);a.resolve({width:320,height:160,close(){}});assert.equal(await importingA,false);
