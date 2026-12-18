@@ -8,6 +8,7 @@ import {createProject} from '../src/core.mjs';
 import {defineImageryProvider} from '../src/imagery/provider-registry.mjs';
 import {projectWebMercator,unprojectWebMercator} from '../src/imagery/placement.mjs';
 import {createHistoricalImageryUI,historicalFigureCode,migrateLegacyHistoricalImagery} from '../src/historical-ui.mjs';
+import {parseYorkCapabilities,yorkYearsAtSite} from '../src/imagery/york.mjs';
 
 const HTML=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const SITE={lat:43.65,lng:-79.38};
@@ -69,7 +70,8 @@ function fakeMap(document){
 
 function fakeLeaflet(map){
   const layer=(url,options={})=>({url,options,addTo(){map.layers.add(this);return this;},remove(){map.layers.delete(this);}});
-  return {tileLayer:(url,options)=>layer(url,options),imageOverlay:(url,bounds,options)=>layer(url,options),latLng:(lat,lng)=>({lat,lng})};
+  const tileLayer=(url,options)=>layer(url,options);tileLayer.wms=(url,options)=>layer(url,options);
+  return {tileLayer,imageOverlay:(url,bounds,options)=>layer(url,options),latLng:(lat,lng)=>({lat,lng})};
 }
 
 function memoryStore(){
@@ -81,16 +83,44 @@ function storedAsset({id='3caa1022-b2e7-4c63-8ca8-12f4845e1be1',kind='historical
   return {metadata:{id,kind,mime:'image/png',size:blob.size,width:2,height:1,sha256,createdAt:STAMP,...extraMetadata},blob};
 }
 
-function harness({providers=[provider({search:async()=>[result()]})],project,store:providedStore=memoryStore(),decodeImage,overlayFactory,hashBlob,saveProject,isAssetReferencedOutsideHistorical}={}){
+function harness({providers=[provider({search:async()=>[result()]})],project,store:providedStore=memoryStore(),decodeImage,overlayFactory,hashBlob,saveProject,isAssetReferencedOutsideHistorical,fetchImpl}={}){
   const dom=new JSDOM(HTML,{url:'https://app.test/',pretendToBeVisual:true}),document=dom.window.document,map=fakeMap(document),L=fakeLeaflet(map),assetStore=providedStore;
   let current=project||Object.assign(createProject(),{location:{...SITE}}),saveCalls=0;
   const controller=createHistoricalImageryUI({document,map,L,assetStore,providers,getProject:()=>current,
     saveProject:async next=>{const saved=saveProject?await saveProject(next,current):true;if(saved!==false){current={...current,historical:next.historical,historicalSequenceCounters:next.historicalSequenceCounters,updatedAt:next.updatedAt};saveCalls++;}return saved;},onChanged:()=>{},confirm:()=>true,
     ...(hashBlob?{hashBlob}:{}),...(isAssetReferencedOutsideHistorical?{isAssetReferencedOutsideHistorical}:{}),
+    ...(fetchImpl?{fetchImpl}:{}),
     decodeImage:decodeImage|| (async file=>({blob:new Blob([await file.arrayBuffer()],{type:'image/png'}),mime:'image/png',width:2,height:1,geo:null})),
     overlayFactory:overlayFactory||(()=>({addTo(){return this;},remove(){},ready:Promise.resolve()}))});
   return {dom,document,map,L,store:assetStore,controller,get project(){return current;},get saveCalls(){return saveCalls;}};
 }
+
+const YORK_XML=`<?xml version="1.0"?><WMS_Capabilities xmlns="http://www.opengis.net/wms"><Capability><Layer><Title>Layers</Title>
+<Layer><Title>1970 Ortho Images</Title><EX_GeographicBoundingBox><westBoundLongitude>-79.8</westBoundLongitude><eastBoundLongitude>-79.2</eastBoundLongitude><southBoundLatitude>43.7</southBoundLatitude><northBoundLatitude>44.4</northBoundLatitude></EX_GeographicBoundingBox><Layer><Name>1</Name><Title>Image</Title></Layer></Layer>
+<Layer><Title>1999 Ortho Images</Title><EX_GeographicBoundingBox><westBoundLongitude>-79.8</westBoundLongitude><eastBoundLongitude>-79.2</eastBoundLongitude><southBoundLatitude>43.7</southBoundLatitude><northBoundLatitude>44.4</northBoundLatitude></EX_GeographicBoundingBox><Layer><Name>17</Name><Title>1999 Images</Title></Layer></Layer>
+<Layer><Title>2005 Ortho Images</Title><EX_GeographicBoundingBox><westBoundLongitude>-79.8</westBoundLongitude><eastBoundLongitude>-79.2</eastBoundLongitude><southBoundLatitude>44.2</southBoundLatitude><northBoundLatitude>44.4</northBoundLatitude></EX_GeographicBoundingBox><Layer><Name>22</Name><Title>Image</Title></Layer></Layer>
+</Layer></Capability></WMS_Capabilities>`;
+
+test('York WMS year catalogue skips unrelated layers and filters years by site bounds',()=>{
+  const dom=new JSDOM(''),years=parseYorkCapabilities(YORK_XML,dom.window.DOMParser);
+  assert.deepEqual(years.map(item=>[item.year,item.layer]),[[1970,'1'],[1999,'17'],[2005,'22']]);
+  assert.deepEqual(yorkYearsAtSite(years,{lat:43.9,lng:-79.5}).map(item=>item.year),[1970,1999]);
+  dom.window.close();
+});
+
+test('York year picker previews WMS directly and switches years without saving or leaving a layer behind',async()=>{
+  const h=harness({project:Object.assign(createProject(),{location:{lat:43.9,lng:-79.5}}),fetchImpl:async()=>({ok:true,headers:{get:()=>null},text:async()=>YORK_XML})});
+  h.controller.open();await h.controller.whenIdle();
+  const select=h.document.getElementById('historicalYorkYear');
+  assert.deepEqual([...select.options].map(option=>option.value),['1970','1999']);
+  assert.equal(select.value,'1999');
+  select.value='1970';select.dispatchEvent(new h.dom.window.Event('change',{bubbles:true}));
+  assert.equal([...h.map.layers][0].options.layers,'1');
+  h.document.getElementById('historicalYorkNext').click();
+  assert.equal(select.value,'1999');assert.equal(h.map.layers.size,1);assert.equal([...h.map.layers][0].options.layers,'17');
+  assert.equal(h.saveCalls,0);h.document.getElementById('closeHistorical').click();assert.equal(h.map.layers.size,0);
+  h.controller.destroy();h.dom.window.close();
+});
 
 test('historical codes use stored per-year sequences and do not renumber surviving IDs',()=>{
   const items=[{id:'a',year:1972,sequence:2},{id:'b',year:1960,sequence:1},{id:'c',year:1972,sequence:1}];

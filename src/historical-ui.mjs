@@ -4,6 +4,7 @@ import {createCanvasImageOverlay} from './imagery/canvas-overlay.mjs';
 import {geographicPlacementCorners,placementCorners,placementFromExtent,placementFromGeoReference,placementFromScaleBar,projectWebMercator,rotationFromPoint,unprojectWebMercator,validatePlacement} from './imagery/placement.mjs';
 import {groupImageryResults,searchOfficialImagery} from './imagery/search.mjs';
 import {validateAcquisitionYear,validateImageryProvider,validateImageryResult,validateProviderUrl} from './imagery/provider-registry.mjs';
+import {loadYorkYears,nearYork,yorkYearsAtSite,YORK_WMS_URL} from './imagery/york.mjs';
 
 const A3_RATIO=420/297;
 const CROP_FILL=.9;
@@ -161,10 +162,12 @@ export function createHistoricalImageryUI({
   const providerById=new Map(providers.map(provider=>[provider.id,provider]));
   const ids=['historicalDialog','closeHistorical','historicalOfficialMode','historicalManualMode','historicalOfficialPanel','historicalManualPanel','historicalYear','searchHistorical','cancelHistoricalSearch','historicalSearchProgress','historicalProviderErrors','showAllHistorical','manualHistoricalYear','manualHistoricalFile','manualWorldFile','manualWorldCrs','manualCitation','manualSourceUrl','manualPermission','previewManualHistorical','manualPlacementControls','manualScaleCalibration','manualScaleImageFrame','manualScaleImage','manualScaleLine','manualScaleStroke','manualScaleDistance','applyManualScale','resetManualScalePoints','manualScaleStatus','manualCenterLat','manualCenterLng','manualGroundWidth','manualGroundHeight','manualRotation','applyManualPlacement','drawManualExtent','historicalCropControls','historicalCropTitle','useHistoricalCrop','resetHistoricalCrop','cancelHistoricalCrop','commitHistorical','historicalViewControls','cancelHistoricalView','historicalStatus','historicalCropFrame','historicalApprovedList','aerialCount'];
   ids.push('manualImageName');
+  ids.push('historicalYorkPanel','historicalYorkStatus','historicalYorkYear','historicalYorkPrev','historicalYorkNext','historicalYorkReload');
   const elements=Object.fromEntries(ids.map(id=>{const element=document.getElementById(id);if(!element)fail(`Historical imagery UI is missing #${id}.`);return [id,element];}));
   const $=id=>elements[id],WindowAbortController=document.defaultView?.AbortController||globalThis.AbortController,bindings=new WindowAbortController();
   let alive=true,open=false,mode='official',lastFocus=null,searchController=null,searchGeneration=0,previewGeneration=0,refreshGeneration=0,mutationGeneration=0,mutationController=null;
   let results=new Map(),errors=new Map(),requestedYear=null,active=null,pending=Promise.resolve(),mutating=false,extentPoints=[];
+  let yorkYears=null,yorkController=null,yorkGeneration=0;
 
   function track(operation){const current=Promise.resolve(operation).catch(error=>{if(!aborted(error))showStatus(error.message,'error');});pending=current;return current;}
   function showStatus(message,kind=''){$('historicalStatus').textContent=message||'';$('historicalStatus').dataset.kind=kind;}
@@ -212,7 +215,7 @@ export function createHistoricalImageryUI({
     previewGeneration++;removeExtentListener();
     if(active){active.controller?.abort(abortError());if(active.scaleUrl)document.defaultView?.URL?.revokeObjectURL?.(active.scaleUrl);removeLayer(active.layer);removeLayer(active.overlay);removeRotateHandle(active);if(restore)restoreMap(active.before);}
     $('manualScaleImage').removeAttribute('src');$('manualScaleCalibration').open=false;resetScaleLine();
-    active=null;$('historicalDialog').classList.remove('historical-cropping','historical-viewing');$('historicalCropControls').hidden=true;$('historicalViewControls').hidden=true;$('historicalCropFrame').hidden=true;$('manualPlacementControls').hidden=true;$('commitHistorical').disabled=true;$('commitHistorical').textContent='Add to package';
+    active=null;$('historicalDialog').classList.remove('historical-cropping','historical-viewing','historical-york-viewing');$('historicalCropControls').hidden=true;$('historicalViewControls').hidden=true;$('historicalCropFrame').hidden=true;$('manualPlacementControls').hidden=true;$('commitHistorical').disabled=true;$('commitHistorical').textContent='Add to package';
   }
   function resetBoundsFor(item){
     const project=getProject();if(item?.bounds)return item.bounds;
@@ -225,6 +228,53 @@ export function createHistoricalImageryUI({
     frame.style.width=`${size.width}px`;frame.style.height=`${size.height}px`;
   }
   function showCrop(item){syncCropFrame();$('historicalDialog').classList.add('historical-cropping');$('historicalCropControls').hidden=false;$('historicalCropFrame').hidden=false;$('commitHistorical').textContent=item?'Update approved crop':'Add to package';$('commitHistorical').disabled=true;$('useHistoricalCrop').focus();}
+
+  function renderYorkYears(){
+    const location=getProject().location,panel=$('historicalYorkPanel'),select=$('historicalYorkYear');
+    panel.hidden=!nearYork(location);if(panel.hidden)return;
+    const available=yorkYears?yorkYearsAtSite(yorkYears,location):[];
+    const previous=select.value,enteredYear=$('historicalYear').value;
+    const requested=enteredYear?Number(enteredYear):available.at(-1)?.year;
+    select.replaceChildren(...available.map(item=>{const option=document.createElement('option');option.value=String(item.year);option.textContent=String(item.year);return option;}));
+    if(available.length){select.value=available.some(item=>String(item.year)===previous)?previous:String(available.reduce((best,item)=>Math.abs(item.year-requested)<Math.abs(best.year-requested)?item:best).year);}
+    select.disabled=!available.length;$('historicalYorkPrev').disabled=!available.length;$('historicalYorkNext').disabled=!available.length;
+    $('historicalYorkStatus').textContent=yorkYears?(available.length?`${available.length} years near SITE`:'No listed year covers this SITE'):'Loading available years…';
+  }
+
+  async function fetchYorkYears(){
+    if(!nearYork(getProject().location)||yorkYears||yorkController)return;
+    const controller=new AbortController(),generation=++yorkGeneration;yorkController=controller;renderYorkYears();
+    const timer=setTimeout(()=>controller.abort(new DOMException('York Region year list timed out.','TimeoutError')),12000);
+    try{
+      const years=await loadYorkYears({fetchImpl,signal:controller.signal,Parser:document.defaultView?.DOMParser});
+      if(!alive||generation!==yorkGeneration||controller.signal.aborted)return;
+      yorkYears=years;renderYorkYears();
+    }catch(error){if(alive&&generation===yorkGeneration){$('historicalYorkStatus').textContent=`Year list unavailable: ${error.message}`;}}
+    finally{clearTimeout(timer);if(yorkController===controller)yorkController=null;}
+  }
+
+  function previewYork(){
+    requireInteractive();const location=getProject().location,year=Number($('historicalYorkYear').value);
+    const chosen=yorkYearsAtSite(yorkYears||[],location).find(item=>item.year===year);
+    if(!chosen)fail('This York Region imagery year is not listed for SITE.');
+    if(typeof L.tileLayer?.wms!=='function')fail('This browser cannot display York Region WMS imagery.');
+    const before=active?.kind==='york'?active.before:mapSnapshot(),first=active?.kind!=='york';
+    removeActive({restore:first});
+    const session={kind:'york',before,layer:null};active=session;
+    const layer=L.tileLayer.wms(YORK_WMS_URL,{layers:chosen.layer,format:'image/png',transparent:false,version:'1.3.0',attribution:'© The Regional Municipality of York; imagery rights may include First Base Solutions',maxZoom:22});
+    session.layer=layer;
+    layer.on?.('tileload',()=>{if(active===session)$('historicalYorkStatus').textContent=`${year} imagery displayed near SITE`;});
+    layer.on?.('tileerror',()=>{if(active===session)$('historicalYorkStatus').textContent=`${year} imagery could not load here. Try another year.`;});
+    layer.addTo(map);
+    if(first)map.fitBounds(boundsPair(resetBoundsFor(null)),{animate:false});
+    $('historicalDialog').classList.add('historical-york-viewing');
+    $('historicalYorkStatus').textContent=`Loading ${year} imagery…`;
+  }
+
+  function stepYork(direction){
+    const select=$('historicalYorkYear'),next=Math.min(select.options.length-1,Math.max(0,select.selectedIndex+direction));
+    if(next<0)return;select.selectedIndex=next;previewYork();select.focus();
+  }
 
   function officialPreviewLayer(result){
     const provider=providerById.get(result.providerId);
@@ -682,6 +732,7 @@ export function createHistoricalImageryUI({
 
   async function refresh(){
     const generation=++refreshGeneration,project=getProject(),sorted=[...(project.historical||[])].filter(item=>!Object.hasOwn(item,'dataUrl')).sort((a,b)=>a.year-b.year||a.sequence-b.sequence||a.id.localeCompare(b.id,'en'));
+    renderYorkYears();
     const states=await Promise.all(sorted.map(item=>item.mode==='manual'?manualState(item):officialState(item)));
     if(!alive||generation!==refreshGeneration)return;
     $('aerialCount').textContent=String(sorted.length);const host=$('historicalApprovedList');host.replaceChildren();
@@ -708,9 +759,9 @@ export function createHistoricalImageryUI({
     $('historicalOfficialMode').setAttribute('aria-selected',String(official));$('historicalManualMode').setAttribute('aria-selected',String(!official));
     (official?$('historicalYear'):$('manualHistoricalYear')).focus();
   }
-  function openDialog(refreshList=true){if(!alive||open)return;open=true;lastFocus=document.activeElement;$('historicalDialog').hidden=false;document.body.classList.add('historical-open');if(refreshList)track(refresh());(mode==='official'?$('historicalYear'):$('manualHistoricalYear')).focus();}
+  function openDialog(refreshList=true){if(!alive||open)return;open=true;lastFocus=document.activeElement;$('historicalDialog').hidden=false;document.body.classList.add('historical-open');if(refreshList)track(refresh());if(mode==='official'&&nearYork(getProject().location))track(fetchYorkYears());(mode==='official'?$('historicalYear'):$('manualHistoricalYear')).focus();}
   function closeDialog(){
-    if(!open)return;if(mutating){showStatus('Wait for the current save to finish before closing.','error');return;}searchController?.abort(abortError());searchGeneration++;setSearchBusy(false);
+    if(!open)return;if(mutating){showStatus('Wait for the current save to finish before closing.','error');return;}searchController?.abort(abortError());yorkController?.abort(abortError());yorkController=null;yorkGeneration++;searchGeneration++;setSearchBusy(false);
     const fallback=document.getElementById('manageHistoricalHeader')||document.getElementById('manageHistorical'),returnTarget=lastFocus?.isConnected&&lastFocus!==document.body&&!lastFocus.disabled?lastFocus:fallback;returnTarget?.focus?.();
     removeActive({restore:true});$('historicalDialog').hidden=true;document.body.classList.remove('historical-open');open=false;
   }
@@ -718,6 +769,10 @@ export function createHistoricalImageryUI({
 
   $('closeHistorical').addEventListener('click',closeDialog,{signal:bindings.signal});$('historicalOfficialMode').addEventListener('click',()=>setMode('official'),{signal:bindings.signal});$('historicalManualMode').addEventListener('click',()=>setMode('manual'),{signal:bindings.signal});
   $('searchHistorical').addEventListener('click',()=>track(search()),{signal:bindings.signal});$('cancelHistoricalSearch').addEventListener('click',()=>searchController?.abort(abortError()),{signal:bindings.signal});$('showAllHistorical').addEventListener('click',showAll,{signal:bindings.signal});
+  $('historicalYorkYear').addEventListener('change',()=>{try{previewYork();}catch(error){showStatus(error.message,'error');}},{signal:bindings.signal});
+  $('historicalYorkPrev').addEventListener('click',()=>{try{stepYork(-1);}catch(error){showStatus(error.message,'error');}},{signal:bindings.signal});
+  $('historicalYorkNext').addEventListener('click',()=>{try{stepYork(1);}catch(error){showStatus(error.message,'error');}},{signal:bindings.signal});
+  $('historicalYorkReload').addEventListener('click',()=>{yorkYears=null;track(fetchYorkYears());},{signal:bindings.signal});
   $('previewManualHistorical').addEventListener('click',()=>track(previewManual()),{signal:bindings.signal});$('applyManualPlacement').addEventListener('click',()=>track(applyPlacement()),{signal:bindings.signal});$('drawManualExtent').addEventListener('click',()=>{try{drawExtent();}catch(error){showStatus(error.message,'error');}},{signal:bindings.signal});
   $('manualScaleImageFrame').addEventListener('pointerdown',event=>{
     if(!active?.image||event.button!==0)return;const point=scalePoint(event);if(!point)return;
@@ -737,9 +792,10 @@ export function createHistoricalImageryUI({
     if(!open)return;
     if(event.key==='Escape'){event.preventDefault();closeDialog();return;}
     if(event.key!=='Tab')return;
-    const viewing=$('historicalDialog').classList.contains('historical-viewing'),cropping=$('historicalDialog').classList.contains('historical-cropping');
+    const viewing=$('historicalDialog').classList.contains('historical-viewing'),cropping=$('historicalDialog').classList.contains('historical-cropping'),yorkViewing=$('historicalDialog').classList.contains('historical-york-viewing');
     const focusable=[...$('historicalDialog').querySelectorAll('button,input,select,textarea,a[href]')].filter(element=>{
       if(element.disabled||element.closest('[hidden]')||element.tabIndex===-1)return false;
+      if(yorkViewing)return element.id==='closeHistorical'||Boolean(element.closest('#historicalYorkPanel'));
       if(viewing)return element.id==='closeHistorical'||Boolean(element.closest('#historicalViewControls'));
       if(cropping)return element.id==='closeHistorical'||Boolean(element.closest('#historicalCropControls'))||Boolean(!element.closest('#historicalOfficialPanel')&&element.closest('#manualPlacementControls'));
       return true;
@@ -752,5 +808,5 @@ export function createHistoricalImageryUI({
   function syncRotateHandlePosition(){if(active?.rotateHandle)positionRotateHandle(active);}
   map.on?.('move zoom resize',syncRotateHandlePosition);
 
-  return {open:()=>openDialog(true),close:closeDialog,refresh,whenIdle:()=>pending,destroy(){if(!alive)return;alive=false;open=false;searchController?.abort(abortError());mutationController?.abort(abortError());mutationGeneration++;searchGeneration++;refreshGeneration++;removeActive({restore:false});map.off?.('resize',syncCropFrame);map.off?.('move zoom resize',syncRotateHandlePosition);bindings.abort();$('historicalDialog').hidden=true;document.body.classList.remove('historical-open');}};
+  return {open:()=>openDialog(true),close:closeDialog,refresh,whenIdle:()=>pending,destroy(){if(!alive)return;alive=false;open=false;searchController?.abort(abortError());yorkController?.abort(abortError());yorkGeneration++;mutationController?.abort(abortError());mutationGeneration++;searchGeneration++;refreshGeneration++;removeActive({restore:false});map.off?.('resize',syncCropFrame);map.off?.('move zoom resize',syncRotateHandlePosition);bindings.abort();$('historicalDialog').hidden=true;document.body.classList.remove('historical-open');}};
 }

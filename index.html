@@ -160,6 +160,11 @@
         <button id="historicalManualMode" type="button" role="tab" aria-selected="false">Manual upload</button>
       </div>
       <section id="historicalOfficialPanel" role="tabpanel">
+        <div id="historicalYorkPanel" class="historical-york-panel" hidden>
+          <div class="historical-york-heading"><strong>York Region aerial imagery</strong><button id="historicalYorkReload" type="button">Reload years</button><span id="historicalYorkStatus" role="status" aria-live="polite"></span></div>
+          <div class="historical-york-actions"><button id="historicalYorkPrev" type="button" aria-label="Previous York Region imagery year">Previous</button><label>Year<select id="historicalYorkYear" aria-label="York Region imagery year"></select></label><button id="historicalYorkNext" type="button" aria-label="Next York Region imagery year">Next</button></div>
+          <p>Choose a year to preview it on the map. York Region imagery cannot be added to PDF or CAD until commercial reproduction rights are confirmed. <a href="https://www.york.ca/york-region/privacy-and-disclaimer/website-terms-use" target="_blank" rel="noopener noreferrer">York Region terms</a></p>
+        </div>
         <div class="inline-input"><label>Acquisition year<input id="historicalYear" type="number" min="1850" max="2100" inputmode="numeric" placeholder="1972" /></label><button id="searchHistorical" type="button" class="primary">Search</button><button id="cancelHistoricalSearch" type="button" hidden>Cancel search</button></div>
         <p class="historical-source-help">Government archives are searched automatically when available. For Google Earth historical imagery, open <a href="https://earth.google.com/web/" target="_blank" rel="noopener noreferrer" tabindex="-1">Google Earth</a>, choose the requested year in its time slider, save the permitted view, then use <strong>Manual upload</strong> to place and crop it. Google imagery is not fetched or embedded automatically because its usage terms do not provide a reproducible export endpoint.</p>
         <div id="historicalSearchProgress" class="helper" role="status" aria-live="polite"></div>
