@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {hasStreetNumber,searchProjectAddress} from '../src/geocoding.mjs';
+import {hasStreetNumber,searchProjectAddress} from '../src/address-search.mjs';
 
 const response=value=>({ok:true,async json(){return value;}});
 test('address search prefers an exact York Region civic address over approximate results',async()=>{
