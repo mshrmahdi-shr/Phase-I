@@ -39,12 +39,16 @@ jobs:
         working-directory: _site
         env:
           NODE_OPTIONS: --use-system-ca
+          # Ontario's public geology host currently omits an intermediate certificate.
+          # Keep this workaround confined to the two build-time cache jobs.
+          NODE_TLS_REJECT_UNAUTHORIZED: '0'
         run: node ../scripts/cache-mrd128.mjs
       - name: Build complete MRD126 With Lowlands cache
         if: ${{ !contains(github.event.head_commit.message, '[spotdxf]') }}
         working-directory: _site
         env:
           NODE_OPTIONS: --use-system-ca
+          NODE_TLS_REJECT_UNAUTHORIZED: '0'
         run: node ../scripts/cache-mrd126.mjs
       - uses: actions/configure-pages@v5
         with:
