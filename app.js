@@ -23,6 +23,7 @@ import {OTTAWA_IMAGERY_PROVIDER} from './src/imagery/providers/ottawa.mjs';
 import {NAPL_IMAGERY_PROVIDER} from './src/imagery/providers/napl.mjs';
 import {ESRI_WAYBACK_PROVIDER} from './src/imagery/providers/wayback.mjs';
 import {createEsriKeyStore} from './src/esri-config.mjs';
+import {hasStreetNumber,searchProjectAddress} from './src/geocoding.mjs';
 const HISTORICAL_PROVIDERS=Object.freeze([ONTARIO_IMAGERY_PROVIDER,TORONTO_IMAGERY_PROVIDER,OTTAWA_IMAGERY_PROVIDER,NAPL_IMAGERY_PROVIDER,ESRI_WAYBACK_PROVIDER]);
 const $=id=>document.getElementById(id), STORAGE='phase-i-esa-project-v2', COMPANY_STORAGE='phase-i-esa-company-profile-v1', MRD='./data/mrd128.kml';
 const DRAWING_BINDINGS=Symbol.for('phase-i-esa.drawing-bindings');
@@ -59,7 +60,7 @@ let requestProjectImport=()=>false;
 const companyDialog=createCompanyProfileDialog({document,assetStore,loadProfile:loadCompanyProfile,saveProfile:saveCompanyProfile,Zip:JSZip,isAssetReferenced:id=>project.companyProfileSnapshot?.logoAssetId===id,onOpenProject:()=>requestProjectImport(),onChanged:profile=>{
   companyProfile=profile;preflight?.refresh();exportDialog?.refresh();if(!printSession?.isOpen)refreshPrint();
 }});
-let locationRevision=0;
+let locationRevision=0,addressCandidates=[],addressSearchController=null;
 const geoCoverage={surficial:null,bedrock:null},geoReady={surficial:false,bedrock:false},geoRequest={surficial:0,bedrock:0};
 // Imports supersede dataset commits, but only an official request owns its load button.
 const officialLoading={surficial:0,bedrock:0};
@@ -145,19 +146,37 @@ $('dismissErrorCenter').onclick=()=>{errorCenterDismissed=true;$('errorCenter').
 function loadingButton(id,value){const button=$(id);if(!button)return;button.dataset.loading=String(value);button.disabled=value||exportBusy;}
 function sync(){for(const [id,k] of [['projectName','name'],['projectNo','projectNo'],['address','address'],['projectDate','date']])$(id).value=project[k]||'';$('dpi').value=project.dpi||300;$('dpiBadge').textContent=`${project.dpi||300} DPI`;if(project.location){map.setView([project.location.lat,project.location.lng],16);setMarker(project.location)};redraw();renderFigures();historicalUI?.refresh();refreshPrint();updateLegend();updateScale();updateMapSourceStatus()}
 for(const [id,k] of [['projectName','name'],['projectNo','projectNo'],['address','address'],['projectDate','date']])$(id).oninput=e=>{project[k]=e.target.value;save();refreshPrint()};$('dpi').onchange=e=>{project.dpi=+e.target.value;$('dpiBadge').textContent=`${project.dpi} DPI`;save()};
+$('address').addEventListener('input',()=>renderAddressMatches([]));
+function renderAddressMatches(items){
+  addressCandidates=items;const panel=$('addressMatches'),host=$('addressMatchList');host.replaceChildren();panel.hidden=!items.length;
+  for(const candidate of items){
+    const button=document.createElement('button');button.type='button';
+    const label=document.createElement('span');label.textContent=candidate.label;
+    const meta=document.createElement('small');meta.textContent=`${candidate.source} · ${candidate.confidence==='exact'?'exact address':'approximate result'}`;
+    button.append(label,meta);button.onclick=()=>applyAddressCandidate(candidate);host.append(button);
+  }
+}
+function applyAddressCandidate(candidate){
+  if(exportBusy)return;const moved=!project.location||project.location.lat!==candidate.lat||project.location.lng!==candidate.lng;
+  if(moved){project.siteBoundary=[];project.buildingBoundary=[];geometryHistory.clear();updateGeometryHistoryButtons();}
+  project.address=candidate.label;$('address').value=project.address;siteChanged({lat:candidate.lat,lng:candidate.lng});
+  const suggested=geocoderBoundary({geojson:candidate.boundary});if(suggested){project.siteBoundary=suggested;redraw();save();}
+  renderAddressMatches([]);zoom(active);
+  status('searchStatus',suggested?`Exact property selected from ${candidate.source}. The imported boundary is editable; review it before export.`:`Location selected from ${candidate.source}. Drag the SITE marker or use Set SITE if the marker is not on the property.`,'ok');
+}
 $('searchAddress').onclick=async()=>{
   const q=$('address').value.trim();if(!q)return;
-  loadingButton('searchAddress',true);status('searchStatus','Searching…');
+  addressSearchController?.abort();const controller=new AbortController();addressSearchController=controller;
+  loadingButton('searchAddress',true);renderAddressMatches([]);status('searchStatus','Searching York Region and OpenStreetMap…');
   const revision=locationRevision;
   try{
-    const r=await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&polygon_geojson=1&limit=1&q=${encodeURIComponent(q)}`,{headers:{'Accept-Language':'en'},signal:AbortSignal.timeout(15000)});
-    if(!r.ok)throw Error('Address service is unavailable. Try again later or use Set SITE.');
-    const a=await r.json();if(!a.length)throw Error('Address not found. Try a more complete address or use Set SITE.');
+    const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(15000)]),matches=await searchProjectAddress(q,{fetchImpl:fetch,signal});
     if(exportBusy||revision!==locationRevision)return;
-    project.address=a[0].display_name;$('address').value=project.address;
-    siteChanged({lat:+a[0].lat,lng:+a[0].lon});const suggested=geocoderBoundary(a[0]);if(!project.siteBoundary?.length&&suggested){const before=geometrySnapshot();project.siteBoundary=suggested;recordGeometryChange(before);redraw();save();status('searchStatus',`Located: ${project.address}. An editable boundary was added from the address source; review it before export.`,'ok');}else status('searchStatus',`Located: ${project.address}`,'ok');zoom(active);
-  }catch(e){status('searchStatus',e.name==='TimeoutError'?'Address search timed out. Try again or use Set SITE.':e.message,'error');}
-  finally{loadingButton('searchAddress',false);}
+    const exact=matches.find(candidate=>candidate.confidence==='exact');
+    if(exact&&hasStreetNumber(q))applyAddressCandidate(exact);
+    else{renderAddressMatches(matches);status('searchStatus',hasStreetNumber(q)?'Several possible locations were found. Choose the correct property below.':'A street number is required for an exact property match. Choose a result below or use Set SITE.','error');}
+  }catch(e){if(e.name!=='AbortError')status('searchStatus',e.name==='TimeoutError'?'Address search timed out. Try again or use Set SITE.':e.message,'error');}
+  finally{if(addressSearchController===controller){addressSearchController=null;loadingButton('searchAddress',false);}}
 };
 function siteChanged(location){
   if(exportBusy)return;

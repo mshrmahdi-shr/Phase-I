@@ -4,7 +4,7 @@ import {createCanvasImageOverlay} from './imagery/canvas-overlay.mjs';
 import {geographicPlacementCorners,placementCorners,placementFromExtent,placementFromGeoReference,placementFromScaleBar,projectWebMercator,rotationFromPoint,unprojectWebMercator,validatePlacement} from './imagery/placement.mjs';
 import {groupImageryResults,searchOfficialImagery} from './imagery/search.mjs';
 import {validateAcquisitionYear,validateImageryProvider,validateImageryResult,validateProviderUrl} from './imagery/provider-registry.mjs';
-import {loadYorkYears,nearYork,yorkYearsAtSite,YORK_WMS_URL} from './imagery/york.mjs';
+import {loadYorkYears,nearYork,yorkArchiveTileUrl,yorkYearsAtSite,YORK_WMS_URL} from './imagery/york.mjs';
 
 const A3_RATIO=420/297;
 const CROP_FILL=.9;
@@ -257,11 +257,13 @@ export function createHistoricalImageryUI({
     requireInteractive();const location=getProject().location,year=Number($('historicalYorkYear').value);
     const chosen=yorkYearsAtSite(yorkYears||[],location).find(item=>item.year===year);
     if(!chosen)fail('This York Region imagery year is not listed for SITE.');
-    if(typeof L.tileLayer?.wms!=='function')fail('This browser cannot display York Region WMS imagery.');
+    if(typeof L.tileLayer!=='function')fail('This browser cannot display York Region imagery.');
     const before=active?.kind==='york'?active.before:mapSnapshot(),first=active?.kind!=='york';
     removeActive({restore:first});
     const session={kind:'york',before,layer:null};active=session;
-    const layer=L.tileLayer.wms(YORK_WMS_URL,{layers:chosen.layer,format:'image/png',transparent:false,version:'1.3.0',attribution:'© The Regional Municipality of York; imagery rights may include First Base Solutions',maxZoom:22});
+    const options={attribution:'© The Regional Municipality of York; imagery rights may include First Base Solutions',minZoom:10,maxNativeZoom:21,maxZoom:22};
+    const layer=chosen.kind==='arcgis-cache'?L.tileLayer('',options):L.tileLayer.wms(YORK_WMS_URL,{...options,layers:chosen.layer,format:'image/png',transparent:false,version:'1.3.0'});
+    if(chosen.kind==='arcgis-cache')layer.getTileUrl=coords=>yorkArchiveTileUrl(chosen,coords);
     session.layer=layer;
     layer.on?.('tileload',()=>{if(active===session)$('historicalYorkStatus').textContent=`${year} imagery displayed near SITE`;});
     layer.on?.('tileerror',()=>{if(active===session)$('historicalYorkStatus').textContent=`${year} imagery could not load here. Try another year.`;});

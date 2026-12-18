@@ -8,7 +8,7 @@ import {createProject} from '../src/core.mjs';
 import {defineImageryProvider} from '../src/imagery/provider-registry.mjs';
 import {projectWebMercator,unprojectWebMercator} from '../src/imagery/placement.mjs';
 import {createHistoricalImageryUI,historicalFigureCode,migrateLegacyHistoricalImagery} from '../src/historical-ui.mjs';
-import {parseYorkCapabilities,yorkYearsAtSite} from '../src/imagery/york.mjs';
+import {parseYorkCapabilities,yorkArchiveTileUrl,yorkArchiveYears,yorkYearsAtSite} from '../src/imagery/york.mjs';
 
 const HTML=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const SITE={lat:43.65,lng:-79.38};
@@ -108,16 +108,22 @@ test('York WMS year catalogue skips unrelated layers and filters years by site b
   dom.window.close();
 });
 
-test('York year picker previews WMS directly and switches years without saving or leaving a layer behind',async()=>{
-  const h=harness({project:Object.assign(createProject(),{location:{lat:43.9,lng:-79.5}}),fetchImpl:async()=>({ok:true,headers:{get:()=>null},text:async()=>YORK_XML})});
+test('York archive includes 1954 and missing WMS years with valid shifted ArcGIS tile levels',()=>{
+  const years=yorkArchiveYears();
+  assert.equal(years[0].year,1954);assert.equal(years.at(-1).year,2025);
+  assert.ok(years.some(item=>item.year===2006));assert.ok(years.some(item=>item.year===2009));
+  assert.equal(yorkArchiveTileUrl(years[0],{z:16,x:18291,y:23878}),'https://ww2.yorkmaps.ca/arcgis/rest/services/CacheMaps/YR_Imagery1954/MapServer/tile/6/23878/18291');
+});
+
+test('York year picker previews the complete archive and switches years without saving or leaving a layer behind',async()=>{
+  const h=harness({project:Object.assign(createProject(),{location:{lat:43.9,lng:-79.5}})});
   h.controller.open();await h.controller.whenIdle();
   const select=h.document.getElementById('historicalYorkYear');
-  assert.deepEqual([...select.options].map(option=>option.value),['1970','1999']);
-  assert.equal(select.value,'1999');
-  select.value='1970';select.dispatchEvent(new h.dom.window.Event('change',{bubbles:true}));
-  assert.equal([...h.map.layers][0].options.layers,'1');
+  assert.equal(select.options[0].value,'1954');assert.equal(select.options.length,26);assert.equal(select.value,'2025');
+  select.value='1954';select.dispatchEvent(new h.dom.window.Event('change',{bubbles:true}));
+  assert.match([...h.map.layers][0].getTileUrl({z:16,x:18291,y:23878}),/YR_Imagery1954\/MapServer\/tile\/6\/23878\/18291$/);
   h.document.getElementById('historicalYorkNext').click();
-  assert.equal(select.value,'1999');assert.equal(h.map.layers.size,1);assert.equal([...h.map.layers][0].options.layers,'17');
+  assert.equal(select.value,'1970');assert.equal(h.map.layers.size,1);
   assert.equal(h.saveCalls,0);h.document.getElementById('closeHistorical').click();assert.equal(h.map.layers.size,0);
   h.controller.destroy();h.dom.window.close();
 });
