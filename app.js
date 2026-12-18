@@ -162,7 +162,8 @@ function applyAddressCandidate(candidate){
   project.address=candidate.label;$('address').value=project.address;siteChanged({lat:candidate.lat,lng:candidate.lng});
   const suggested=geocoderBoundary({geojson:candidate.boundary});if(suggested){project.siteBoundary=suggested;redraw();save();}
   renderAddressMatches([]);zoom(active);
-  status('searchStatus',suggested?`Exact property selected from ${candidate.source}. The imported boundary is editable; review it before export.`:`Location selected from ${candidate.source}. Drag the SITE marker or use Set SITE if the marker is not on the property.`,'ok');
+  const accuracy=candidate.confidence==='exact'?'Exact civic address selected':'Approximate location selected';
+  status('searchStatus',suggested?`${accuracy} from ${candidate.source}. The imported boundary is editable; review it before export.`:`${accuracy} from ${candidate.source}. Drag the SITE marker or use Set SITE if the marker is not on the property.`,'ok');
 }
 $('searchAddress').onclick=async()=>{
   const q=$('address').value.trim();if(!q)return;
