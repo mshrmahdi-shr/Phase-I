@@ -62,7 +62,7 @@ button:disabled{opacity:.55;cursor:wait}button,input,select,.file-button{min-hei
 #printSheet{display:grid;grid-template-columns:minmax(0,1fr) 67mm;gap:2mm;width:406mm;height:283mm;padding:2mm;margin:12px auto 0;color:#111;background:white;border:0.3mm solid #111;overflow:hidden;box-sizing:border-box;font-family:Arial,sans-serif}
 .sheet-map{position:relative;min-width:0;min-height:0;border:0.25mm solid #111;overflow:hidden}
 .sheet-map #map{height:100%!important;width:100%!important;min-height:0!important;pointer-events:none;background:white}
-.sheet-map .leaflet-control-zoom,.sheet-map .north-arrow,.sheet-map .map-legend{display:none!important}
+.sheet-map .leaflet-control-zoom,.sheet-map .site-zoom-control,.sheet-map .north-arrow,.sheet-map .map-legend{display:none!important}
 .sheet-map .leaflet-control-attribution{font-size:6pt!important}.sheet-map .leaflet-control-scale{background:rgba(255,255,255,.94);padding:1mm}
 .sheet-map .metric-scale{margin-bottom:4mm;margin-left:4mm;border-radius:0;box-shadow:none}.sheet-map .scale-caption,.sheet-map .scale-labels{font-size:7pt}
 .sheet-titleblock{display:grid;grid-template-rows:18mm 26mm minmax(0,1fr) 34mm 23mm 28mm 20mm;gap:2mm;min-height:0;font-size:8pt}
@@ -219,3 +219,4 @@ button,.file-button{background:#f5f8fa;color:#263d4e;box-shadow:none;backdrop-fi
 #historicalDialog.historical-york-viewing .historical-panel{pointer-events:auto;width:min(370px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:12px;box-shadow:0 12px 36px #132a4b77}
 .historical-york-viewing .historical-panel>p,.historical-york-viewing .historical-modes,.historical-york-viewing #historicalOfficialPanel>.inline-input,.historical-york-viewing #historicalOfficialPanel>.historical-source-help,.historical-york-viewing #historicalSearchProgress,.historical-york-viewing #historicalProviderErrors,.historical-york-viewing .historical-results-section,.historical-york-viewing #showAllHistorical{display:none!important}
 @media(max-width:700px){#historicalDialog.historical-york-viewing{align-items:flex-end!important;justify-content:center!important;padding:8px!important}#historicalDialog.historical-york-viewing .historical-panel{width:100%;max-height:33dvh}}
+.site-zoom-control .site-zoom-button{display:flex;align-items:center;justify-content:center;gap:4px;width:62px;height:38px;margin:0;padding:0 8px;border:0;border-radius:2px;background:#fff;color:#17324d;font:800 12px/1 system-ui;box-shadow:none}.site-zoom-control .site-zoom-button span{font-size:20px;line-height:1}.site-zoom-control .site-zoom-button:hover{background:#e6f7ff;color:#075985}.site-zoom-control .site-zoom-button:focus-visible{outline:3px solid #38bdf8;outline-offset:2px}
