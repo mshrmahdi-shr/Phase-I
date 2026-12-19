@@ -128,6 +128,11 @@ test('app uses assigned sources, keeps Toporama on C, shows source failure, and 
   let saved=JSON.parse(localStorage.getItem('phase-i-esa-project-v2'));
   assert.deepEqual(saved.siteBoundary,[[-79.38,43.65],[-79.37,43.65],[-79.37,43.66],[-79.38,43.65]]);
   assert.equal($('drawState').textContent,'Site boundary completed.');
+  map.setView([45,-75],8,{animate:false});
+  $('zoomToSite').click();
+  const siteBounds=map.getBounds();
+  assert.ok(siteBounds.getWest()<=-79.38&&siteBounds.getEast()>=-79.37,'Zoom to SITE contains the full boundary longitude');
+  assert.ok(siteBounds.getSouth()<=43.65&&siteBounds.getNorth()>=43.66,'Zoom to SITE contains the full boundary latitude');
   const cachedHide=new dom.window.Event('pagehide');Object.defineProperty(cachedHide,'persisted',{value:true});dom.window.dispatchEvent(cachedHide);
   const cachedShow=new dom.window.Event('pageshow');Object.defineProperty(cachedShow,'persisted',{value:true});dom.window.dispatchEvent(cachedShow);
   assert.equal(drawingBindings.signal.aborted,false,'BFCache navigation must retain the shared bindings');
