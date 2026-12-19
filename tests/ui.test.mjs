@@ -118,6 +118,7 @@ test('app uses assigned sources, keeps Toporama on C, shows source failure, and 
   t.after(async()=>{if(drawingBindings){dom.window.dispatchEvent(new dom.window.Event('pagehide'));dom.window.dispatchEvent(new dom.window.Event('pagehide'));assert.equal(drawingBindings.signal.aborted,true,'drawing listeners abort idempotently during permanent page teardown');assert.equal(document[Symbol.for('phase-i-esa.drawing-bindings')],undefined);}map?.remove();await companyAssets.close();dom.window.close();for(const [key,descriptor] of Object.entries(previous))descriptor?Object.defineProperty(globalThis,key,descriptor):delete globalThis[key];});
   await import('../app.js?source-integration');
   drawingBindings=document[Symbol.for('phase-i-esa.drawing-bindings')];assert.equal(oldBindingsAborted,true,'module replacement aborts the prior drawing listeners');
+  $('rotateMapRight').click();assert.equal(map.getBearing(),15);assert.match(document.querySelector('.north-bearing').textContent,/15°/);$('resetMapBearing').click();assert.equal(map.getBearing(),0);
   const choose=code=>[...document.querySelectorAll('.figure-row')].find(row=>row.querySelector('.figure-code').textContent===`FIGURE ${code}`).querySelector('button').click();
   assert.equal($('projectNo').value,'FE 26-15876');assert.equal($('projectNo').placeholder,'AB-12345');
   container.scrollIntoView=()=>{};
