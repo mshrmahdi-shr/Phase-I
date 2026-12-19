@@ -1,10 +1,10 @@
 export const YORK_WMS_URL='https://ww3.yorkmaps.ca/arcgis/services/WMS/YorkRegion_OrthoImages_WMS/MapServer/WMSServer';
 export const YORK_TERMS_URL='https://www.york.ca/york-region/privacy-and-disclaimer/website-terms-use';
 const YORK_BOUNDS={west:-79.9,south:43.7,east:-79.0,north:44.5};
-export const YORK_ARCHIVE_YEARS=Object.freeze([1954,1970,1978,1988,1995,1999,2002,2005,2006,2007,2009,2011,2012,2013,2014,2015,2016,2017,2018,2019,2020,2021,2022,2023,2024,2025]);
+export const YORK_ARCHIVE_YEARS=Object.freeze([1954,1970,1978,1988,1995,1999,2002,2005,2006,2007,2009,2011,2012,2013,2014,2015,2016,2017,2018,2019,2020,2021,2022,2023,2024,2025,2026]);
 
 function archiveService(year){
-  const host=year===2025?'https://ags2.yorkmaps.ca':'https://ww2.yorkmaps.ca';
+  const host=year>=2025?'https://ags2.yorkmaps.ca':'https://ww2.yorkmaps.ca';
   return `${host}/arcgis/rest/services/CacheMaps/YR_Imagery${year}/MapServer`;
 }
 
