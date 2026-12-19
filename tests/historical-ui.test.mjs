@@ -108,18 +108,19 @@ test('York WMS year catalogue skips unrelated layers and filters years by site b
   dom.window.close();
 });
 
-test('York archive includes 1954 and missing WMS years with valid shifted ArcGIS tile levels',()=>{
+test('York archive includes the official 1954 through 2026 services with valid shifted ArcGIS tile levels',()=>{
   const years=yorkArchiveYears();
-  assert.equal(years[0].year,1954);assert.equal(years.at(-1).year,2025);
+  assert.equal(years[0].year,1954);assert.equal(years.at(-1).year,2026);
   assert.ok(years.some(item=>item.year===2006));assert.ok(years.some(item=>item.year===2009));
   assert.equal(yorkArchiveTileUrl(years[0],{z:16,x:18291,y:23878}),'https://ww2.yorkmaps.ca/arcgis/rest/services/CacheMaps/YR_Imagery1954/MapServer/tile/6/23878/18291');
+  assert.equal(yorkArchiveTileUrl(years.at(-1),{z:16,x:18291,y:23878}),'https://ags2.yorkmaps.ca/arcgis/rest/services/CacheMaps/YR_Imagery2026/MapServer/tile/6/23878/18291');
 });
 
 test('York year picker previews the complete archive and switches years without saving or leaving a layer behind',async()=>{
   const h=harness({project:Object.assign(createProject(),{location:{lat:43.9,lng:-79.5}})});
   h.controller.open();await h.controller.whenIdle();
   const select=h.document.getElementById('historicalYorkYear');
-  assert.equal(select.options[0].value,'1954');assert.equal(select.options.length,26);assert.equal(select.value,'2025');
+  assert.equal(select.options[0].value,'1954');assert.equal(select.options.length,27);assert.equal(select.value,'2026');
   select.value='1954';select.dispatchEvent(new h.dom.window.Event('change',{bubbles:true}));
   assert.match([...h.map.layers][0].getTileUrl({z:16,x:18291,y:23878}),/YR_Imagery1954\/MapServer\/tile\/6\/23878\/18291$/);
   h.document.getElementById('historicalYorkNext').click();
