@@ -89,6 +89,20 @@ function updateScale(){
 }
 const north=L.control({position:'topright'});north.onAdd=()=>{const e=L.DomUtil.create('div','north-arrow');e.innerHTML='<div class="north-n">N</div><div class="north-glyph">▲</div>';return e};north.addTo(map);
 const legendControl=L.control({position:'bottomright'});legendControl.onAdd=()=>{const e=L.DomUtil.create('div','map-legend');e.id='mapLegend';return e};legendControl.addTo(map);
+const siteZoomControl=L.control({position:'topleft'});
+siteZoomControl.onAdd=()=>{
+  const box=L.DomUtil.create('div','leaflet-bar site-zoom-control'),button=L.DomUtil.create('button','site-zoom-button',box);
+  button.type='button';button.id='zoomToSite';button.title='Zoom to SITE';button.setAttribute('aria-label','Zoom to SITE');button.innerHTML='<span aria-hidden="true">◎</span> SITE';
+  L.DomEvent.disableClickPropagation(box);L.DomEvent.disableScrollPropagation(box);L.DomEvent.on(button,'click',event=>{L.DomEvent.stop(event);zoomToSite();});
+  return box;
+};siteZoomControl.addTo(map);
+function zoomToSite(){
+  if(validBoundary(project.siteBoundary)){
+    map.fitBounds(project.siteBoundary.map(([lng,lat])=>[lat,lng]),{padding:[36,36],maxZoom:19,animate:false});return;
+  }
+  if(project.location){map.setView([project.location.lat,project.location.lng],18,{animate:false});return;}
+  status('searchStatus','Set SITE or choose an address before using Zoom to SITE.','error');
+}
 function save(){
   project.updatedAt=new Date().toISOString();
   try{localStorage.setItem(STORAGE,JSON.stringify(project));$('saveState').textContent='Saved';}
