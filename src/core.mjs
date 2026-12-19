@@ -14,7 +14,8 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
 const PROVIDER_ID=/^[a-z][a-z0-9-]{0,63}$/;
 const KIND=/^[a-z][a-z0-9-]{0,63}$/;
 const RESULT_ID=/^[a-z][a-z0-9-]{0,63}:[A-Za-z0-9][A-Za-z0-9._~-]{0,199}$/;
-const ANNOTATION_FIELDS=['id','figureCode','text','position','target','mask'];
+const LEGACY_ANNOTATION_FIELDS=['id','figureCode','text','position','target','mask'];
+const ANNOTATION_FIELDS=[...LEGACY_ANNOTATION_FIELDS,'fontSize','rotationDegrees'];
 const ANNOTATION_POINT_FIELDS=['lat','lng'];
 export const HISTORICAL_A3_RATIO=420/297;
 // 100 ppm is wider than JSON/double round-trip error while rejecting any visible crop distortion.
@@ -156,11 +157,11 @@ function restoredHistoricalCounters(value,items){
 
 export function figureDefaults(){
   return {
-    A:{title:'SITE LOCATION MAP',extentMeters:500,status:'Not Started'},
-    B:{title:'CURRENT AERIAL / SITE PLAN',extentMeters:100,status:'Not Started'},
-    C:{title:'TOPOGRAPHICAL MAP',extentMeters:1000,status:'Not Started'},
-    D:{title:'SURFICIAL GEOLOGY',extentMeters:2000,status:'Not Started'},
-    E:{title:'BEDROCK GEOLOGY',extentMeters:20000,status:'Not Started'}
+    A:{title:'SITE LOCATION MAP',extentMeters:500,status:'Not Started',rotationDegrees:0},
+    B:{title:'CURRENT AERIAL / SITE PLAN',extentMeters:100,status:'Not Started',rotationDegrees:0},
+    C:{title:'TOPOGRAPHICAL MAP',extentMeters:1000,status:'Not Started',rotationDegrees:0},
+    D:{title:'SURFICIAL GEOLOGY',extentMeters:2000,status:'Not Started',rotationDegrees:0},
+    E:{title:'BEDROCK GEOLOGY',extentMeters:20000,status:'Not Started',rotationDegrees:0}
   };
 }
 
@@ -185,7 +186,8 @@ function restoredAnnotations(value){
   if(!Array.isArray(value)||value.length>500)throw new Error('Project annotations must be a bounded list.');
   const ids=new Set();
   return value.map((entry,index)=>{
-    const fields=exactRecord(entry,ANNOTATION_FIELDS,`Project annotation ${index+1}`);
+    let keyCount;try{keyCount=Reflect.ownKeys(entry).length;}catch{throw new Error(`Project annotation ${index+1} must be inspectable.`);}
+    const legacy=keyCount===LEGACY_ANNOTATION_FIELDS.length,fields=exactRecord(entry,legacy?LEGACY_ANNOTATION_FIELDS:ANNOTATION_FIELDS,`Project annotation ${index+1}`);
     if(typeof fields.id!=='string'||!/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(fields.id)||ids.has(fields.id))throw new Error('Project annotation IDs are invalid or duplicated.');
     ids.add(fields.id);
     if(!['A','B','C','D','E'].includes(fields.figureCode))throw new Error('Project annotation figure is invalid.');
@@ -193,7 +195,10 @@ function restoredAnnotations(value){
     const point=(raw,label)=>{const record=exactRecord(raw,ANNOTATION_POINT_FIELDS,label),result={lat:record.lat,lng:record.lng};if(!validLocation(result))throw new Error(`${label} is invalid.`);return result;};
     const position=point(fields.position,'Project annotation position'),target=fields.target===null?null:point(fields.target,'Project annotation target');
     if(fields.mask!==true)throw new Error('Project annotation white mask must be enabled.');
-    return {id:fields.id,figureCode:fields.figureCode,text:fields.text.trim(),position,target,mask:true};
+    const fontSize=legacy?12:fields.fontSize,rotationDegrees=legacy?0:fields.rotationDegrees;
+    if(!Number.isFinite(fontSize)||fontSize<8||fontSize>48)throw new Error('Project annotation font size must be from 8 through 48 pixels.');
+    if(!Number.isFinite(rotationDegrees)||rotationDegrees<-180||rotationDegrees>180)throw new Error('Project annotation rotation must be from -180 through 180 degrees.');
+    return {id:fields.id,figureCode:fields.figureCode,text:fields.text.trim(),position,target,mask:true,fontSize,rotationDegrees};
   });
 }
 
@@ -259,6 +264,7 @@ export function restoreProject(value){
   p.figures=Object.fromEntries(Object.entries(figureDefaults()).map(([code,defaults])=>{
     const f={...defaults,...value.figures[code]};
     if(typeof f.title!=='string'||!Number.isFinite(f.extentMeters)||f.extentMeters<=0) throw new Error('The project contains invalid figure settings.');
+    if(!Number.isFinite(f.rotationDegrees)||f.rotationDegrees<0||f.rotationDegrees>=360)throw new Error(`Figure ${code} rotation must be from 0 up to 360 degrees.`);
     if(f.bounds!=null&&!validFigureBounds(f.bounds,p.location))throw new Error(`Figure ${code} has an invalid saved figure view.`);
     if(code==='B'&&(value.schemaVersion==null||value.schemaVersion<3)&&f.extentMeters===250) f.extentMeters=100;
     return [code,f];
@@ -299,7 +305,7 @@ export function restoreProject(value){
       throw new Error(`The project contains an invalid company profile snapshot: ${error.message}`);
     }
   }
-  p.schemaVersion=6;
+  p.schemaVersion=7;
   return p;
 }
 

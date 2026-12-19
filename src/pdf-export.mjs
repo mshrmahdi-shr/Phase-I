@@ -216,6 +216,8 @@ function renderCompanyBlock(doc,box,companyProfile,companyLogoDataUrl,{draw=true
   if(draw)doc.addImage(companyLogoDataUrl,companyProfile.logoMime==='image/png'?'PNG':'JPEG',logoX,logoY,logoWidth,logoHeight,'company-logo','FAST');
 }
 function creditsFor(sheet){const source=sourceForFigure(sheet.code);return [sourceText(sheet.dataset?.source),source.credits].filter(Boolean).join(' | ');}
+function rotatedNorthPoint(x,y,dx,dy,degrees){const angle=degrees*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);return [x+dx*c-dy*s,y+dx*s+dy*c];}
+function drawNorthArrow(doc,x,y,degrees=0){const tip=rotatedNorthPoint(x,y,0,-6,degrees),left=rotatedNorthPoint(x,y,-3,5,degrees),middle=rotatedNorthPoint(x,y,0,3,degrees),right=rotatedNorthPoint(x,y,3,5,degrees);doc.setFillColor(17,17,17);doc.triangle(...tip,...left,...middle,'F');doc.setLineWidth(.25);doc.triangle(...tip,...right,...middle,'S');}
 function renderMapPage(doc,project,page,index,count,{draw=true,companyProfile,companyLogoDataUrl}={}){
   const sheet=page.sheet,g=sheet.geometry,t=g.titleFrame,boxes=titleBoxes(g);
   const inset=(box,top=2)=>({x:box.x+2,y:box.y+top,width:box.width-4,height:box.height-top-2});
@@ -223,7 +225,7 @@ function renderMapPage(doc,project,page,index,count,{draw=true,companyProfile,co
   if(draw){doc.setDrawColor(17,17,17);doc.setLineWidth(.3);doc.rect(g.sheet.x,g.sheet.y,g.sheet.width,g.sheet.height);doc.setLineWidth(.25);doc.rect(g.mapFrame.x,g.mapFrame.y,g.mapFrame.width,g.mapFrame.height);for(const b of boxes)doc.rect(b.x,b.y,b.width,b.height);}
   renderCompanyBlock(doc,boxes[0],companyProfile,companyLogoDataUrl,{draw});
   label('NORTH',boxes[1]);
-  if(draw){const x=t.x+t.width/2,ny=boxes[1].y;doc.setFontSize(11);doc.text('N',x,ny+11,{align:'center'});doc.setFillColor(17,17,17);doc.triangle(x,ny+13,x-3,ny+22,x,ny+20,'F');doc.setLineWidth(.25);doc.triangle(x,ny+13,x+3,ny+22,x,ny+20,'S');}
+  if(draw){const x=t.x+t.width/2,ny=boxes[1].y;doc.setFontSize(11);doc.text('N',x,ny+11,{align:'center'});drawNorthArrow(doc,x,ny+18,sheet.geometry.rotationDegrees||0);}
   label('LEGEND',boxes[2]);drawLegendPlan(doc,page.legendPlan,mapLegendBox(sheet),{draw});
   label('PROJECT NAME AND ADDRESS',boxes[3]);
   const projectHeight=textBlock(doc,project.name,{...inset(boxes[3],7),height:15},11,{align:'center',draw});

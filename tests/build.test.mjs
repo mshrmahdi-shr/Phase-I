@@ -49,7 +49,7 @@ test('Pages staging includes app modules but excludes repository and test depend
   assert.ok((await fs.readFile(path.join(output,'app.js'),'utf8')).length>0);
   assert.ok((await fs.stat(path.join(output,'src/geology.mjs'))).isFile());
   assert.ok((await fs.stat(path.join(output,'src/company-ui.mjs'))).isFile());
-  for(const name of ['vendor/jspdf.umd.min.js','vendor/jspdf.LICENSE','vendor/geotiff.js','vendor/geotiff.LICENSE','vendor/proj4.esm.mjs','vendor/proj4.LICENSE.md','vendor/leaflet.js','vendor/leaflet.css','vendor/leaflet.LICENSE','vendor/jszip.min.js','vendor/jszip.LICENSE.markdown','vendor/images/marker-icon.png','vendor/images/marker-shadow.png','assets/fonts/DejaVuSans.ttf','assets/fonts/LICENSE.txt'])assert.ok((await fs.stat(path.join(output,name))).isFile(),name);
+  for(const name of ['vendor/jspdf.umd.min.js','vendor/jspdf.LICENSE','vendor/geotiff.js','vendor/geotiff.LICENSE','vendor/proj4.esm.mjs','vendor/proj4.LICENSE.md','vendor/leaflet.js','vendor/leaflet.css','vendor/leaflet.LICENSE','vendor/leaflet-rotate.js','vendor/leaflet-rotate.css','vendor/leaflet-rotate.LICENSE','vendor/jszip.min.js','vendor/jszip.LICENSE.markdown','vendor/images/marker-icon.png','vendor/images/marker-shadow.png','assets/fonts/DejaVuSans.ttf','assets/fonts/LICENSE.txt'])assert.ok((await fs.stat(path.join(output,name))).isFile(),name);
   assert.ok((await fs.stat(path.join(output,'vendor/geotiff.js'))).size>100_000,'the pinned self-contained browser entry is staged');
   assert.ok((await fs.stat(path.join(output,'vendor/proj4.esm.mjs'))).size>100_000,'the pinned self-contained projection browser entry is staged');
   for(const stale of ['vendor/proj4.js','vendor/proj4.umd.mjs','src/proj4-runtime.mjs'])await assert.rejects(()=>fs.access(path.join(output,stale)));
@@ -65,6 +65,7 @@ test('Pages staging includes app modules but excludes repository and test depend
   const stagedIndex=await fs.readFile(path.join(output,'index.html'),'utf8');
   assert.match(stagedIndex,/href="vendor\/leaflet\.css\?v=test-commit"/);
   assert.match(stagedIndex,/src="vendor\/leaflet\.js\?v=test-commit"/);
+  assert.match(stagedIndex,/src="vendor\/leaflet-rotate\.js\?v=test-commit"/);
   assert.match(stagedIndex,/src="vendor\/jszip\.min\.js\?v=test-commit"/);
   assert.doesNotMatch(stagedIndex,/unpkg|jsdelivr|cdnjs/i,'the app shell must not depend on third-party CDNs');
   for(const name of ['.git','node_modules','tests','scripts','.superpowers','work','reference.pdf'])await assert.rejects(()=>fs.access(path.join(output,name)));

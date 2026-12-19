@@ -23,11 +23,12 @@ const HISTORICAL_ASSET_FIELDS=['createdAt','height','id','kind','mime','sha256',
 const HISTORICAL_ASSET_MIMES=new Set(['image/png','image/jpeg','image/tiff']);
 export function throwIfAborted(signal){if(signal?.aborted)throw new DOMException('Export cancelled.','AbortError');}
 export function imageryPlan(code,geometry){
-  const source=sourceForFigure(code),b=geometry.projected,{width,height}=geometry.raster;
+  const source=sourceForFigure(code),b=geometry.projected,v=geometry.viewProjected||b,{width,height}=geometry.raster;
+  const place=(west,north,spanX,spanY)=>({x:(west-v.west)/(v.east-v.west)*width,y:(v.north-north)/(v.north-v.south)*height,width:spanX/(v.east-v.west)*width,height:spanY/(v.north-v.south)*height});
   if(source.kind==='wms'){
     const requestWidth=1536,requestHeight=Math.round(requestWidth*height/width),url=new URL(source.url);
     for(const [key,value] of Object.entries({SERVICE:'WMS',REQUEST:'GetMap',VERSION:source.version,LAYERS:source.layer,STYLES:'',SRS:source.crs,BBOX:[b.west,b.south,b.east,b.north].join(','),WIDTH:requestWidth,HEIGHT:requestHeight,FORMAT:'image/png',TRANSPARENT:'FALSE',EXCEPTIONS:'application/vnd.ogc.se_xml'}))url.searchParams.set(key,value);
-    return [{url:url.href,x:0,y:0,width,height,expectedWidth:requestWidth,expectedHeight:requestHeight}];
+    return [{url:url.href,...place(b.west,b.north,b.east-b.west,b.north-b.south),expectedWidth:requestWidth,expectedHeight:requestHeight}];
   }
   // Request only visible native tiles, not a print-DPI zoom stack. B may overzoom.
   let zoom=Math.max(0,Math.min(source.maxNativeZoom,Math.floor(Math.log2(WORLD/(b.east-b.west)*(geometry.mapFrame.width/25.4*96)/256))));
@@ -38,8 +39,7 @@ export function imageryPlan(code,geometry){
     const ymin=Math.floor((WORLD/2-b.north)/span),ymax=Math.ceil((WORLD/2-b.south)/span)-1;
     tiles=[];
     for(let y=ymin;y<=ymax;y++)for(let x=xmin;x<=xmax;x++)tiles.push({url:source.url.replace('{z}',zoom).replace('{x}',x).replace('{y}',y),
-      x:(x*span-WORLD/2-b.west)/(b.east-b.west)*width,y:(b.north-(WORLD/2-y*span))/(b.north-b.south)*height,
-      width:span/(b.east-b.west)*width,height:span/(b.north-b.south)*height,expectedWidth:256,expectedHeight:256});
+      ...place(x*span-WORLD/2,WORLD/2-y*span,span,span),expectedWidth:256,expectedHeight:256});
     if(tiles.length<=MAX_TILES)break;zoom--;
   }while(zoom>=0);
   return tiles;
@@ -75,7 +75,8 @@ function pathRing(ctx,ring,geometry){
   ring.forEach((point,i)=>{const [x,y]=mapPoint(point,geometry);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);});ctx.closePath();
 }
 function paintAnnotation(ctx,annotation,geometry,factor){
-  const [x,y]=mapPoint([annotation.position.lng,annotation.position.lat],geometry),fontSize=3.3*factor,padding=1.25*factor;
+  const [x,y]=mapPoint([annotation.position.lng,annotation.position.lat],geometry),fontSize=3.3*factor*(annotation.fontSize||12)/12,padding=1.25*factor;
+  ctx.save?.();ctx.translate?.(x,y);ctx.rotate?.((annotation.rotationDegrees||0)*Math.PI/180);ctx.translate?.(-x,-y);
   ctx.font=`bold ${fontSize}px sans-serif`;const measured=ctx.measureText?.(annotation.text)?.width||annotation.text.length*fontSize*.58,width=Math.min(90*factor,Math.max(10*factor,measured))+padding*2,height=fontSize*1.35+padding*2;
   if(annotation.target){
     const [tx,ty]=mapPoint([annotation.target.lng,annotation.target.lat],geometry),angle=Math.atan2(ty-y,tx-x),head=2.8*factor;
@@ -84,6 +85,7 @@ function paintAnnotation(ctx,annotation,geometry,factor){
   }
   ctx.fillStyle='#ffffff';ctx.globalAlpha=.96;ctx.fillRect(x-padding,y-height+padding,width,height);ctx.globalAlpha=1;ctx.strokeStyle='#111111';ctx.lineWidth=.25*factor;ctx.strokeRect?.(x-padding,y-height+padding,width,height);
   ctx.fillStyle='#111111';ctx.fillText(annotation.text,x,y-padding);
+  ctx.restore?.();
 }
 export function paintMapOverlays(ctx,{project,code,features=[],geometry}){
   const factor=geometry.dpi/25.4;
@@ -134,7 +136,9 @@ export async function composeMap({project,code,features=[],geometry,signal,onPro
           const blob=await response.blob();if(blob.size>16000000)throw new Error('Map image response exceeds the safe size.');
           image=await decodeImage(blob,controller.signal);throwIfAborted(controller.signal);
           if(image.width!==request.expectedWidth||image.height!==request.expectedHeight)throw new Error('Map service returned unexpected image dimensions.');
+          if(geometry.rotationDegrees){ctx.save();ctx.translate(width/2,height/2);ctx.rotate(geometry.rotationDegrees*Math.PI/180);ctx.translate(-width/2,-height/2);}
           ctx.drawImage(image,request.x,request.y,request.width,request.height);
+          if(geometry.rotationDegrees)ctx.restore();
           onProgress({phase:'imagery',code,completed:++complete,total:requests.length});
         }catch(error){firstError??=error;controller.abort();}finally{clearTimeout(timeout);image?.close?.();}
       }

@@ -26,7 +26,7 @@ const LOGO_BYTES=pngBytes();
 test('index exposes the core Phase I workflow controls', () => {
   const html=fs.readFileSync(new URL('../index.html', import.meta.url),'utf8');
   for (const id of ['address','searchAddress','drawSite','drawBuilding','finishDraw','figureList','manageHistorical','historicalDialog','historicalYear',
-    'annotationText','placeText','placeLeader','clearAnnotations','annotationStatus',
+    'annotationText','placeText','placeLeader','clearAnnotations','annotationStatus','annotationQuickEditor','annotationSize','annotationRotation','deleteAnnotation',
     'searchHistorical','manualHistoricalFile','manualWorldFile','manualCitation','manualPermission','historicalCropFrame','historicalApprovedList','historicalViewControls','cancelHistoricalView','uploadGeology','printA3','exportDxf',
     'exportProjectPackage','importProjectPackage','importProjectPackageFile','projectPackageDialog','projectPackageStatus','confirmProjectPackageImport','cancelProjectPackage',
     'editCompanyProfile','applyCompanyTemplate','exportCompanyTemplate','importCompanyTemplate','companyProfileDialog','printCompanyLogo','printCompanyName','printCompanyContact',
@@ -100,6 +100,7 @@ test('app uses assigned sources, keeps Toporama on C, shows source failure, and 
   for(const key of ['window','document','navigator','localStorage','location','DOMParser','Element'])Object.defineProperty(globalThis,key,{value:key==='window'?dom.window:dom.window[key],configurable:true,writable:true});
   const L=(await import('leaflet')).default;globalThis.L=L;globalThis.JSZip=(await import('jszip')).default;
   L.Browser.svg=true;
+  L.Map.include({setBearing(value){this._testBearing=((Number(value)||0)%360+360)%360;this.fire('rotate',{bearing:this._testBearing});return this;},getBearing(){return this._testBearing||0;}});
   let map,drawingBindings;L.Map.addInitHook(function(){map=this;});
   const document=dom.window.document,$=id=>document.getElementById(id),container=$('map');
   let oldBindingsAborted=false;document[Symbol.for('phase-i-esa.drawing-bindings')]={abort(){oldBindingsAborted=true;}};
@@ -172,6 +173,11 @@ test('app uses assigned sources, keeps Toporama on C, shows source failure, and 
   $('annotationText').value='Approximate contact';$('placeLeader').click();map.fire('click',{latlng:L.latLng(43.651,-79.379)});map.fire('click',{latlng:L.latLng(43.652,-79.378)});
   saved=JSON.parse(localStorage.getItem('phase-i-esa-project-v2'));assert.equal(saved.annotations.length,2);assert.deepEqual(saved.annotations[1].target,{lat:43.651,lng:-79.379});
   assert.equal(document.querySelectorAll('.map-annotation-label').length,2);choose('B');assert.equal(document.querySelectorAll('.map-annotation-label').length,0);choose('A');
+  const editable=Object.values(map._layers).find(layer=>layer instanceof L.Marker&&layer.options.annotationId===saved.annotations[0].id);assert.ok(editable);editable.fire('click',{originalEvent:new dom.window.MouseEvent('click')});
+  assert.equal($('annotationQuickEditor').hidden,false);$('annotationSize').value='22';$('annotationSize').dispatchEvent(new dom.window.Event('input',{bubbles:true}));$('annotationRotation').value='35';$('annotationRotation').dispatchEvent(new dom.window.Event('input',{bubbles:true}));
+  saved=JSON.parse(localStorage.getItem('phase-i-esa-project-v2'));assert.equal(saved.annotations[0].fontSize,22);assert.equal(saved.annotations[0].rotationDegrees,35);assert.match(document.querySelector('.map-annotation-label.selected').style.transform,/35deg/);
+  map.setBearing(31);const figureARow=[...document.querySelectorAll('.figure-row')].find(row=>row.querySelector('.figure-code').textContent==='FIGURE A');figureARow.querySelectorAll('button')[1].click();
+  saved=JSON.parse(localStorage.getItem('phase-i-esa-project-v2'));assert.equal(saved.figures.A.rotationDegrees,31);assert.match(document.querySelector('.north-glyph').style.transform,/31deg/);
   $('drawSite').click();
   for(const [lat,lng] of [[43.653,-79.379],[43.653,-79.377],[43.654,-79.377],[43.654,-79.379]])map.fire('click',{latlng:L.latLng(lat,lng)});
   $('undoPoint').focus();

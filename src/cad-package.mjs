@@ -131,8 +131,8 @@ async function checkedLogo(value,profile,{signal,decodeImage,decodeOptions}){
   return normalizeRaster(new Blob([bytes],{type:metadata.mime}),{width:metadata.width,height:metadata.height,label:'Company logo',signal,decodeImage,decodeOptions});
 }
 function snapshotStore(assets){return Object.freeze({async get(id){const asset=assets.get(id);return asset?{metadata:{...asset.metadata},blob:asset.blob}:null;}});}
-function cornerFrame(bounds,width,height,projector){
-  const geographic=Object.freeze([[bounds.west,bounds.north],[bounds.east,bounds.north],[bounds.east,bounds.south],[bounds.west,bounds.south]].map(point=>Object.freeze(point)));
+function cornerFrame(bounds,width,height,projector,geographicCorners=null){
+  const geographic=Object.freeze((geographicCorners||[[bounds.west,bounds.north],[bounds.east,bounds.north],[bounds.east,bounds.south],[bounds.west,bounds.south]]).map(point=>Object.freeze([...point])));
   const controls=geographic.map(point=>projector.forward(point)),uv=[[-width/2,-height/2],[width/2,-height/2],[width/2,height/2],[-width/2,height/2]],centre=[controls.reduce((sum,point)=>sum+point[0],0)/4,controls.reduce((sum,point)=>sum+point[1],0)/4];let denominator=0,columnNumerator=0,rowNumerator=0;
   for(let index=0;index<4;index++){const [u,v]=uv[index],dx=controls[index][0]-centre[0],dy=controls[index][1]-centre[1];denominator+=u*u+v*v;columnNumerator+=u*dx-v*dy;rowNumerator+=v*dx+u*dy;}
   if(!(denominator>0))fail('Projected raster transform is degenerate.');const columnMicro=Math.round(columnNumerator/denominator*CAD_FRAME_GRID),rowMicro=Math.round(rowNumerator/denominator*CAD_FRAME_GRID);if(columnMicro===0&&rowMicro===0)fail('Projected raster transform is degenerate.');
@@ -240,7 +240,7 @@ export async function exportCadPackage({
     try{
       surface=await composer(args);activeDisposals.add(dispose);throwIfAborted(signal);if(!surface||!Number.isSafeInteger(surface.width)||!Number.isSafeInteger(surface.height)||surface.width<=0||surface.height<=0||!same(surface.bounds,args.geometry.bounds))fail(`${key}: composition returned incomplete or drifting raster geometry.`);
       const normalized=await normalizeRaster(dataUrlBlob(surface.dataUrl),{width:surface.width,height:surface.height,label:key,signal,decodeImage,decodeOptions});imageBytes+=normalized.bytes.byteLength;pixels+=normalized.width*normalized.height;if(imageBytes>TOTAL_IMAGE_BYTE_LIMIT)fail('CAD package raster bytes exceed the 128 MB aggregate limit.');if(pixels>TOTAL_PIXEL_LIMIT)fail('CAD package decoded rasters exceed the 160 million pixel aggregate limit.');
-      const frame=cornerFrame(args.geometry.bounds,normalized.width,normalized.height,projector),metadata=sourceMetadata(snapshotProject,selected,frame,normalized,providerById,snapshotDatasets);rasters.set(key,Object.freeze({selected,geometry:expectedGeometry,normalized,frame,metadata}));
+      const frame=cornerFrame(args.geometry.bounds,normalized.width,normalized.height,projector,args.geometry.geographicCorners),metadata=sourceMetadata(snapshotProject,selected,frame,normalized,providerById,snapshotDatasets);rasters.set(key,Object.freeze({selected,geometry:expectedGeometry,normalized,frame,metadata}));
       return {...surface,dispose};
     }catch(error){dispose();throw error;}
   };

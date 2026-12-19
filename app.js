@@ -55,7 +55,7 @@ if(!project.companyProfileSnapshot&&companyProfile?.id===DEFAULT_FISHER_PROFILE.
   try{localStorage.setItem(STORAGE,JSON.stringify(project));}catch{}
 }
 let active='A',siteMarker,siteLayer,buildingLayer,draft,geoLayer,preflight,printSession,exportDialog,historicalUI,packageUI,geologyProvenance,exportBusy=false,printBranding=null,packagePersistenceToken=null;
-let annotationMode=null,annotationTarget=null;const annotationLayers=[];
+let annotationMode=null,annotationTarget=null,selectedAnnotationId=null;const annotationLayers=[];
 let requestProjectImport=()=>false;
 const companyDialog=createCompanyProfileDialog({document,assetStore,loadProfile:loadCompanyProfile,saveProfile:saveCompanyProfile,Zip:JSZip,isAssetReferenced:id=>project.companyProfileSnapshot?.logoAssetId===id,onOpenProject:()=>requestProjectImport(),onChanged:profile=>{
   companyProfile=profile;preflight?.refresh();exportDialog?.refresh();if(!printSession?.isOpen)refreshPrint();
@@ -65,7 +65,8 @@ const geoCoverage={surficial:null,bedrock:null},geoReady={surficial:false,bedroc
 // Imports supersede dataset commits, but only an official request owns its load button.
 const officialLoading={surficial:0,bedrock:0};
 const geo={surficial:[],bedrock:[]}, geoSource={surficial:null,bedrock:null};
-const map=L.map('map',{zoomSnap:0,fadeAnimation:false,zoomAnimation:false}).setView([43.75,-79.3],11);
+const rotationAvailable=typeof L.Map?.prototype?.setBearing==='function';
+const map=L.map('map',{zoomSnap:0,fadeAnimation:false,zoomAnimation:false,...(rotationAvailable?{rotate:true,bearing:0,dragRotate:true,shiftKeyRotate:true,touchRotate:true,preventPageGestures:true}:{} )}).setView([43.75,-79.3],11);
 map.getContainer().setAttribute('data-drawing-shortcuts','');
 const baseSources={street:sourceForFigure('A'),satellite:sourceForFigure('B'),toporama:sourceForFigure('C')};
 const baseLayers=Object.fromEntries(Object.entries(baseSources).map(([kind,source])=>[kind,source.createLayer(L)]));
@@ -87,7 +88,11 @@ function updateScale(){
   for(const label of scale.labels){const span=document.createElement('span');span.textContent=label;labels.append(span);}
   box.replaceChildren(title,bar,labels);
 }
-const north=L.control({position:'topright'});north.onAdd=()=>{const e=L.DomUtil.create('div','north-arrow');e.innerHTML='<div class="north-n">N</div><div class="north-glyph">▲</div>';return e};north.addTo(map);
+function mapBearing(){return rotationAvailable?map.getBearing():0;}
+function setMapBearing(value){if(rotationAvailable)map.setBearing(value);updateBearingUI();}
+let northElement;
+function updateBearingUI(){if(!northElement)return;const bearing=mapBearing(),glyph=northElement.querySelector('.north-glyph'),readout=northElement.querySelector('.north-bearing');if(glyph)glyph.style.transform=`rotate(${bearing}deg)`;if(readout)readout.textContent=`${Math.round(bearing)}°`;northElement.title=rotationAvailable?'Right-drag, Shift + wheel, or use two fingers to rotate. Click to reset north.':'Map rotation is unavailable.';}
+const north=L.control({position:'topright'});north.onAdd=()=>{const e=L.DomUtil.create('div','north-arrow');e.innerHTML='<button id="resetMapBearing" type="button" aria-label="Reset map rotation to north"><span class="north-n">N</span><span class="north-glyph">▲</span><span class="north-bearing">0°</span></button>';L.DomEvent.disableClickPropagation(e);L.DomEvent.disableScrollPropagation(e);L.DomEvent.on(e.querySelector('button'),'click',event=>{L.DomEvent.stop(event);setMapBearing(0);});northElement=e;updateBearingUI();return e};north.addTo(map);
 const legendControl=L.control({position:'bottomright'});legendControl.onAdd=()=>{const e=L.DomUtil.create('div','map-legend');e.id='mapLegend';return e};legendControl.addTo(map);
 const siteZoomControl=L.control({position:'topleft'});
 siteZoomControl.onAdd=()=>{
@@ -309,8 +314,18 @@ function cancelAnnotation(message='No annotation tool active.'){annotationMode=n
 function beginAnnotation(mode){if(exportBusy)return;try{annotationText();drawingController.cancel();annotationMode=mode;annotationTarget=null;map.getContainer().style.cursor='crosshair';status('annotationStatus',mode==='text'?`Click the Figure ${active} map to place the masked text.`:`Click the arrow point on Figure ${active}, then click the label position.`,'ok');$('map').scrollIntoView({behavior:'smooth',block:'center'});}catch(error){status('annotationStatus',error.message,'error');$('annotationText').focus();}}
 $('placeText').onclick=()=>beginAnnotation('text');$('placeLeader').onclick=()=>beginAnnotation('leader-target');
 function annotationId(){return globalThis.crypto?.randomUUID?.()||`note-${Date.now()}-${Math.random().toString(36).slice(2,10)}`;}
-function commitAnnotation(position,target=null){project.annotations.push({id:annotationId(),figureCode:active,text:annotationText(),position:{lat:position.lat,lng:position.lng},target:target?{lat:target.lat,lng:target.lng}:null,mask:true});cancelAnnotation(`Annotation added to Figure ${active}.`);redrawAnnotations();save();refreshPrint();}
-$('clearAnnotations').onclick=()=>{const before=project.annotations.length;project.annotations=project.annotations.filter(item=>item.figureCode!==active);cancelAnnotation(before===project.annotations.length?`Figure ${active} has no notes.`:`Notes cleared from Figure ${active}.`);redrawAnnotations();save();refreshPrint();};
+function commitAnnotation(position,target=null){project.annotations.push({id:annotationId(),figureCode:active,text:annotationText(),position:{lat:position.lat,lng:position.lng},target:target?{lat:target.lat,lng:target.lng}:null,mask:true,fontSize:12,rotationDegrees:0});cancelAnnotation(`Annotation added to Figure ${active}.`);redrawAnnotations();save();refreshPrint();}
+function selectedAnnotation(){return project.annotations.find(item=>item.id===selectedAnnotationId&&item.figureCode===active)||null;}
+function syncAnnotationEditor(){const editor=$('annotationQuickEditor'),item=selectedAnnotation();editor.hidden=!item;if(!item)return;$('annotationSize').value=String(item.fontSize);$('annotationSizeValue').textContent=`${item.fontSize} px`;$('annotationRotation').value=String(item.rotationDegrees);$('annotationRotationValue').textContent=`${item.rotationDegrees}°`;}
+function editAnnotation(id){selectedAnnotationId=id;syncAnnotationEditor();}
+function closeAnnotationEditor(){selectedAnnotationId=null;$('annotationQuickEditor').hidden=true;redrawAnnotations();}
+function updateSelectedAnnotation(key,value){const item=selectedAnnotation();if(!item)return;item[key]=value;redrawAnnotations();save();refreshPrint();}
+$('annotationSize').oninput=e=>updateSelectedAnnotation('fontSize',Number(e.target.value));
+$('annotationRotation').oninput=e=>updateSelectedAnnotation('rotationDegrees',Number(e.target.value));
+$('resetAnnotationRotation').onclick=()=>updateSelectedAnnotation('rotationDegrees',0);
+$('closeAnnotationEditor').onclick=closeAnnotationEditor;
+$('deleteAnnotation').onclick=()=>{const item=selectedAnnotation();if(!item)return;project.annotations=project.annotations.filter(value=>value.id!==item.id);selectedAnnotationId=null;redrawAnnotations();save();refreshPrint();};
+$('clearAnnotations').onclick=()=>{const before=project.annotations.length;project.annotations=project.annotations.filter(item=>item.figureCode!==active);selectedAnnotationId=null;cancelAnnotation(before===project.annotations.length?`Figure ${active} has no notes.`:`Notes cleared from Figure ${active}.`);redrawAnnotations();save();refreshPrint();};
 map.on('click',e=>{
   if(annotationMode&&!exportBusy){
     if(annotationMode==='text'){commitAnnotation(e.latlng);return;}
@@ -327,19 +342,20 @@ map.getContainer().addEventListener('contextmenu',event=>reportDrawResult(drawin
 window.addEventListener('pagehide',event=>{if(event.persisted)return;packageUI?.destroy();historicalUI?.destroy();geologyProvenance?.destroy();drawingBindings.abort();if(document[DRAWING_BINDINGS]===drawingBindings)delete document[DRAWING_BINDINGS];},{signal:drawingBindings.signal});
 function redraw(){siteLayer?.remove();buildingLayer?.remove();siteLayer=buildingLayer=null;if(project.siteBoundary?.length)siteLayer=L.polygon(project.siteBoundary.map(([x,y])=>[y,x]),{color:'#ef4444',weight:4,fill:false}).addTo(map);if(active==='B'&&project.buildingBoundary?.length)buildingLayer=L.polygon(project.buildingBoundary.map(([x,y])=>[y,x]),{color:'#111827',weight:3,dashArray:'6 4',fillColor:'#fff',fillOpacity:.1}).addTo(map);redrawAnnotations()}
 function annotationBearing(target,position){const lat=(target.lat+position.lat)/2*Math.PI/180;return Math.atan2((position.lng-target.lng)*Math.cos(lat),position.lat-target.lat)*180/Math.PI;}
-function annotationIcon(annotation){const wrapper=document.createElement('div');wrapper.className='map-annotation-label';wrapper.textContent=annotation.text;return L.divIcon({className:'annotation-icon-shell',html:wrapper.outerHTML,iconSize:null,iconAnchor:[0,18]});}
+function annotationIcon(annotation){const wrapper=document.createElement('div');wrapper.className='map-annotation-label'+(annotation.id===selectedAnnotationId?' selected':'');wrapper.style.fontSize=`${annotation.fontSize||12}px`;wrapper.style.transform=`rotate(${annotation.rotationDegrees||0}deg)`;wrapper.textContent=annotation.text;return L.divIcon({className:'annotation-icon-shell',html:wrapper.outerHTML,iconSize:null,iconAnchor:[0,18]});}
 function redrawAnnotations(){while(annotationLayers.length)annotationLayers.pop().remove();const list=$('annotationList');list.replaceChildren();const items=(project.annotations||[]).filter(item=>item.figureCode===active);for(const item of items){
   if(item.target){annotationLayers.push(L.polyline([[item.position.lat,item.position.lng],[item.target.lat,item.target.lng]],{color:'#111827',weight:2.2,interactive:false}).addTo(map));const arrow=document.createElement('span');arrow.className='annotation-arrow-tip';arrow.style.transform=`rotate(${annotationBearing(item.target,item.position)}deg)`;annotationLayers.push(L.marker([item.target.lat,item.target.lng],{interactive:false,icon:L.divIcon({className:'annotation-arrow-shell',html:arrow.outerHTML,iconSize:[16,16],iconAnchor:[8,8]})}).addTo(map));}
-  annotationLayers.push(L.marker([item.position.lat,item.position.lng],{interactive:false,icon:annotationIcon(item)}).addTo(map));
-  const row=document.createElement('div');row.className='annotation-list-row';const text=document.createElement('span');text.textContent=item.text;const remove=document.createElement('button');remove.type='button';remove.textContent='Remove';remove.onclick=()=>{project.annotations=project.annotations.filter(value=>value.id!==item.id);redrawAnnotations();save();refreshPrint();};row.append(text,remove);list.append(row);
-  }if(!items.length){const empty=document.createElement('p');empty.className='helper';empty.textContent=`No notes on Figure ${active}.`;list.append(empty);}}
+  const marker=L.marker([item.position.lat,item.position.lng],{interactive:true,draggable:true,keyboard:true,annotationId:item.id,icon:annotationIcon(item)}).addTo(map);marker.on('click',event=>{if(event.originalEvent)L.DomEvent.stopPropagation(event.originalEvent);editAnnotation(item.id);redrawAnnotations();});marker.on('dragend',()=>{const point=marker.getLatLng();item.position={lat:point.lat,lng:point.lng};save();refreshPrint();redrawAnnotations();});annotationLayers.push(marker);
+  const row=document.createElement('div');row.className='annotation-list-row';const text=document.createElement('button');text.type='button';text.className='annotation-list-edit';text.textContent=item.text;text.onclick=()=>{editAnnotation(item.id);redrawAnnotations();};const remove=document.createElement('button');remove.type='button';remove.textContent='Remove';remove.onclick=()=>{project.annotations=project.annotations.filter(value=>value.id!==item.id);if(selectedAnnotationId===item.id)selectedAnnotationId=null;redrawAnnotations();save();refreshPrint();};row.append(text,remove);list.append(row);
+  }if(!items.length){const empty=document.createElement('p');empty.className='helper';empty.textContent=`No notes on Figure ${active}.`;list.append(empty);}syncAnnotationEditor();}
 function renderFigures(){const h=$('figureList');h.innerHTML='';for(const [c,f] of Object.entries(project.figures)){const d=document.createElement('div');d.className='figure-row'+(c===active?' active':'');d.innerHTML=`<div class="figure-top"><div><div class="figure-code">FIGURE ${c}</div><div class="figure-title">${esc(f.title)}</div></div><span class="badge" title="${f.bounds?'Saved A3 map span':'Default A3 map span'}">${fmt(f.extentMeters)}</span></div><div class="figure-actions"><button title="${f.bounds?'Restore the saved A3 map position and zoom':'Show the current A3 map extent'}">${f.bounds?'View saved':'View'}</button><button title="Save the current map position and zoom for A3/PDF">${f.bounds?'Update A3 view':'Use for A3'}</button></div>`;d.children[1].children[0].onclick=()=>selectFig(c,true);d.children[1].children[1].onclick=()=>useForA3(c);h.appendChild(d)}}
 function fmt(m){return m>=1000?`${m/1000} km`:`${m} m`;}
 function currentBounds(){const b=map.getBounds();return{north:b.getNorth(),south:b.getSouth(),east:b.getEast(),west:b.getWest()};}
+function currentUnrotatedBounds(){const bearing=mapBearing();if(!bearing)return currentBounds();setMapBearing(0);const bounds=currentBounds();setMapBearing(bearing);return bounds;}
 function requiredGeologyBounds(kind='surficial'){return geologySheetBounds(project,kind,150);}
 function selectFig(code,fit){
   if(exportBusy)return;
-  active=code;drawingController.cancel();cancelAnnotation();redraw();renderFigures();
+  active=code;selectedAnnotationId=null;drawingController.cancel();cancelAnnotation();redraw();renderFigures();
   setBasemap(assignedBasemap());
   if(fit)zoom(code);renderGeo();detect();refreshPrint();preflight.refresh();refreshGeologyProvenanceAction();
   const kind=geologyKind();
@@ -353,7 +369,7 @@ function selectFig(code,fit){
 function useForA3(code){
   selectFig(code,false);
   try{
-    const captured=captureFigureView(project,code,currentBounds());
+    const captured=captureFigureView(project,code,currentUnrotatedBounds(),mapBearing());
     project.figures[code]={...project.figures[code],...captured};
     renderFigures();save();refreshPrint();preflight.refresh();autoLoadOfficialGeology();
     status('mapSourceStatus',`Figure ${code} A3 view saved (${fmt(captured.extentMeters)}). Click View saved to restore it.`,'ok');
@@ -361,14 +377,14 @@ function useForA3(code){
 }
 function zoom(code,strict=false){
   if(!project.location)return;
-  try{const b=sheetGeometry(project,code,150).bounds;map.fitBounds([[b.south,b.west],[b.north,b.east]],{padding:[0,0],animate:false});}
+  try{const geometry=sheetGeometry(project,code,150),b=geometry.bounds;setMapBearing(0);map.fitBounds([[b.south,b.west],[b.north,b.east]],{padding:[0,0],animate:false});setMapBearing(geometry.rotationDegrees);}
   catch(error){if(strict)throw error;status('mapSourceStatus',error.message,'error');}
 }
 function assignedBasemap(){return active==='B'?'satellite':active==='C'?'toporama':'street';}
 function updateMapSourceStatus(){
   const source=baseSources[basemapKind],assigned=sourceForFigure(active);
   status('mapSourceStatus',sourceErrors.has(basemapKind)?`${source.label} source failed to load. Check the connection and retry; no substitute source is used.`:
-    `Viewing ${source.label}. Figure ${active} output: ${assigned.label}. ${source.credits}`,
+    `Viewing ${source.label}. Figure ${active} output: ${assigned.label}. ${source.credits} Rotate with right-drag, Shift + wheel, or two fingers; click the north control to reset.`,
     sourceErrors.has(basemapKind)?'error':'');
 }
 function setBasemap(kind){
@@ -473,6 +489,7 @@ function updateLegend(){
   if(!units.length)box.innerHTML+='<small>No geology in this view</small>';
 }
 map.on('moveend resize',()=>{renderGeo();updateScale();if(printSession?.isOpen)refreshPrint();});
+map.on('rotate',()=>{updateBearingUI();if(printSession?.isOpen)refreshPrint();});
 
 $('saveProject').onclick=save;
 $('applyCompanyTemplate').onclick=async()=>{
@@ -529,6 +546,7 @@ function refreshPrint(){
   $('printNo').textContent=project.projectNo||'—';$('printDate').textContent=project.date||'—';
   $('printFigure').textContent=active;$('printTitle').textContent=f.title;
   $('printScale').textContent='AS SHOWN';
+  const printNorth=document.querySelector('.print-north-arrow');if(printNorth)printNorth.style.transform=`rotate(${f.rotationDegrees||0}deg)`;
   const kind=geologyKind(),units=kind?relevantUnits(geo[kind],currentBounds()):[];
   $('printLegend').innerHTML='<div class="legend-row"><span class="site-key"></span>SITE</div>'+ (project.siteBoundary.length?'<div class="legend-row"><span class="line-key"></span>Site boundary</div>':'')+(active==='B'&&project.buildingBoundary.length?'<div class="legend-row"><span class="building-key"></span>Building boundary</div>':'')+(kind?(units.length?units.map(legendEntry).join(''):'No geology loaded'):'');
   const base=sourceForFigure(active).credits,source=kind?geoSource[kind]:null;

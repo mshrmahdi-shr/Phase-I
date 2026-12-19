@@ -6,6 +6,7 @@
   <title>Phase I ESA</title>
   <meta name="theme-color" content="#111827" />
   <link rel="stylesheet" href="vendor/leaflet.css" />
+  <link rel="stylesheet" href="vendor/leaflet-rotate.css" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -108,7 +109,14 @@
 
     <section class="workspace">
       <div class="map-toolbar"><div class="segmented"><button class="basemap active" data-map="street">Street</button><button class="basemap" data-map="satellite">Satellite</button><button class="basemap" data-map="toporama">Toporama</button></div><div class="coords" id="coords">No site selected</div></div>
-      <div id="mapHome" class="map-home"><div id="map"></div><div id="historicalCropFrame" hidden aria-hidden="true"><span>A3 crop</span></div></div>
+      <div id="mapHome" class="map-home"><div id="map"></div><div id="historicalCropFrame" hidden aria-hidden="true"><span>A3 crop</span></div>
+        <div id="annotationQuickEditor" class="annotation-quick-editor" role="dialog" aria-label="Edit selected map text" hidden>
+          <div class="annotation-editor-head"><strong>Edit text</strong><button id="closeAnnotationEditor" type="button" aria-label="Close text editor">×</button></div>
+          <label>Size <output id="annotationSizeValue">12 px</output><input id="annotationSize" type="range" min="8" max="48" step="1" value="12" /></label>
+          <label>Rotation <output id="annotationRotationValue">0°</output><input id="annotationRotation" type="range" min="-180" max="180" step="1" value="0" /></label>
+          <div class="annotation-editor-actions"><button id="resetAnnotationRotation" type="button">Reset angle</button><button id="deleteAnnotation" type="button" class="danger-soft">Delete</button></div>
+        </div>
+      </div>
       <div class="map-note" id="mapSourceStatus" role="status"></div>
       
     </section>
@@ -285,6 +293,7 @@
   <p id="printGuard">Use the application's Print A3 / PDF button to validate and prepare a complete map before printing.</p>
 
   <script src="vendor/leaflet.js"></script>
+  <script src="vendor/leaflet-rotate.js"></script>
   <script src="vendor/jszip.min.js"></script>
   <script type="module" src="app.js"></script>
 </body>

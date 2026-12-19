@@ -106,6 +106,21 @@ test('map overlays retain holes, keep buildings on Figure B only, and anchor SIT
   const building=strokes.find(stroke=>stroke.color==='#111111');assert.ok(building);assert.equal(building.dash.length,2);
 });
 
+test('map composition rotates imagery while annotation text keeps its own size and angle',async t=>{
+  const {composeMap}=await import('../src/map-compositor.mjs'),{sheetGeometry}=await import('../src/sheet-layout.mjs');
+  const project={...createProject(),location:{lat:43.7,lng:-79.3}};project.figures.A.rotationDegrees=25;
+  project.annotations=[{id:'note-1',figureCode:'A',text:'Tank',position:{lat:43.7,lng:-79.3},target:null,mask:true,fontSize:20,rotationDegrees:-15}];
+  const geometry=sheetGeometry(project,'A',150),transforms=[],fonts=[];
+  const surface=browserSurface(t);const ctx=surface.canvas?.getContext?.('2d');
+  const originalGetContext=surface.document.defaultView.HTMLCanvasElement.prototype.getContext;
+  surface.document.defaultView.HTMLCanvasElement.prototype.getContext=function(){const value=originalGetContext.call(this);value.save=()=>transforms.push(['save']);value.restore=()=>transforms.push(['restore']);value.translate=(x,y)=>transforms.push(['translate',x,y]);value.rotate=value=>transforms.push(['rotate',value]);value.measureText=text=>({width:text.length*10});value.strokeRect=()=>{};Object.defineProperty(value,'font',{set(value){fonts.push(value)},get(){return fonts.at(-1)}});return value;};
+  const image=await composeMap({project,code:'A',geometry});image.dispose();
+  assert.ok(transforms.some(row=>row[0]==='rotate'&&Math.abs(row[1]-25*Math.PI/180)<1e-9),'imagery uses the saved clockwise map bearing');
+  assert.ok(transforms.some(row=>row[0]==='rotate'&&Math.abs(row[1]+15*Math.PI/180)<1e-9),'annotation applies its independent angle');
+  const expected=3.3*(150/25.4)*(20/12);
+  assert.ok(fonts.some(value=>Math.abs(Number(value.match(/([\d.]+)px/)?.[1])-expected)<.01),'annotation font size reaches the output canvas');
+});
+
 function a3Bounds(location,halfWidth=2000){const [x,y]=projectPoint([location.lng,location.lat]),halfHeight=halfWidth/(420/297),sw=unprojectPoint([x-halfWidth,y-halfHeight]),ne=unprojectPoint([x+halfWidth,y+halfHeight]);return {west:sw[0],south:sw[1],east:ne[0],north:ne[1]};}
 const historicalBounds=a3Bounds({lng:-79.38,lat:43.65}),historicalCoverage={west:-79.5,south:43.5,east:-79.2,north:43.8};
 const historicalSource='https://gis.toronto.ca/arcgis/rest/services/basemap/cot_historic_aerial_1972/MapServer';

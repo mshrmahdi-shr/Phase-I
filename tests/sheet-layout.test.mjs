@@ -90,6 +90,22 @@ test('captured display extent follows the final fitted saved crop instead of a f
   assert.ok(captured.extentMeters<100,'the captured display span must not be clamped to Figure E default');
   assert.equal(captured.extentMeters,Math.ceil(groundHeight(captured.bounds)));
 });
+
+test('rotated sheet geometry retains the A3 viewport and exposes its true geographic corners and coverage',async()=>{
+  const {captureFigureView,sheetGeometry,mapPoint}=await import('../src/sheet-layout.mjs');
+  const project=createProject();project.location={lat:43.7,lng:-79.3};
+  const bounds={north:43.701,south:43.699,east:-79.298,west:-79.302};
+  Object.assign(project.figures.A,captureFigureView(project,'A',bounds,30));
+  const geometry=sheetGeometry(project,'A',150);
+  assert.equal(geometry.rotationDegrees,30);
+  assert.equal(geometry.geographicCorners.length,4);
+  assert.ok(geometry.coverageBounds.west<geometry.bounds.west);
+  assert.ok(geometry.coverageBounds.east>geometry.bounds.east);
+  const centre=mapPoint([-79.3,43.7],geometry);
+  assert.ok(Math.abs(centre[0]-geometry.raster.width/2)<.01);
+  assert.ok(Math.abs(centre[1]-geometry.raster.height/2)<.01);
+  assert.equal(captureFigureView(project,'A',bounds,390).rotationDegrees,30);
+});
 test('Figure C has explicit Toporama WMS metadata with no street fallback',async()=>{
   const {sourceForFigure}=await import('../src/map-sources.mjs');
   const source=sourceForFigure('C');assert.equal(source.kind,'wms');

@@ -117,6 +117,13 @@ test('one projected affine drives each world file, DXF frame, attachment command
   for(const path of names.filter(path=>path!=='Manifest.json')){const content=await bytes(zip,path),row=declared.get(path);assert.equal(row.bytes,content.byteLength,path);assert.equal(row.sha256,sha256(content),path);}
 });
 
+test('rotated figure exports its true four geographic raster corners to CAD',async()=>{
+  const value=await fixture({selection:[{kind:'figure',code:'A'}]});value.project.figures.A.rotationDegrees=30;
+  const expected=sheetGeometry(value.project,'A',150).geographicCorners,result=await exportCadPackage(value.options),{zip}=await archiveEntries(result.blob),manifest=JSON.parse(await text(zip,'Manifest.json')),item=manifest.items[0];
+  for(let index=0;index<4;index++)assert.ok(Math.hypot(item.geographicCorners[index][0]-expected[index][0],item.geographicCorners[index][1]-expected[index][1])<1e-10,`rotated corner ${index}`);
+  assert.ok(item.rotation>30&&item.rotation<32,'CAD attachment includes map bearing plus local grid convergence');
+});
+
 test('Figure B/D/E artifacts preserve unknown acquisition year and every composited basemap and geology source',async()=>{
   const value=await fixture({selection:[{kind:'figure',code:'B'},{kind:'figure',code:'D'},{kind:'figure',code:'E'}]}),location=value.project.location;
   value.project.siteBoundary=[[location.lng-.01,location.lat-.01],[location.lng+.01,location.lat-.01],[location.lng+.01,location.lat+.01],[location.lng-.01,location.lat-.01]];

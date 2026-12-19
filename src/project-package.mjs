@@ -83,7 +83,7 @@ function checkedProject(value,{strict=false}={}){
   isoTimestamp(project.createdAt,'Project createdAt');isoTimestamp(project.updatedAt,'Project updatedAt');
   if(Date.parse(project.updatedAt)<Date.parse(project.createdAt))fail('Project updatedAt cannot precede createdAt.');
   if(![150,300].includes(project.dpi))fail('Project DPI must be 150 or 300.');
-  if(project.schemaVersion!==6)fail('Project package requires project schema version 6.');
+  if(project.schemaVersion!==7)fail('Project package requires project schema version 7.');
   if(!project.companyProfileSnapshot)fail('Project branding is not assigned. Apply the current company template to this project before packaging it.');
   if(strict&&!equalValue(legacyStrict?Object.fromEntries(Object.entries(project).filter(([key])=>key!=='annotations')):project,value))fail('Project JSON is not canonical, has unsupported fields, or attempts a legacy trust upgrade.');
   return project;

@@ -70,7 +70,7 @@ function projectFixture(){
   project.id='project-historical-1';project.createdAt=STAMP;project.updatedAt=STAMP;project.location={...SITE};
   project.siteBoundary=[[-79.381,43.649],[-79.379,43.649],[-79.379,43.651],[-79.381,43.651],[-79.381,43.649]];
   project.buildingBoundary=[[-79.3806,43.6494],[-79.3794,43.6494],[-79.3794,43.6506],[-79.3806,43.6506],[-79.3806,43.6494]];
-  project.annotations=[{id:'note-b-1',figureCode:'B',text:'Former tank location',position:{lat:43.6502,lng:-79.3798},target:{lat:43.65,lng:-79.38},mask:true}];
+  project.annotations=[{id:'note-b-1',figureCode:'B',text:'Former tank location',position:{lat:43.6502,lng:-79.3798},target:{lat:43.65,lng:-79.38},mask:true,fontSize:18,rotationDegrees:22}];
   project.dpi=150;project.figures.D={...project.figures.D,title:'CUSTOM SURFICIAL GEOLOGY',extentMeters:4250};
   project.historical=[
     manualItem({id:IDS.firstItem,assetId:IDS.firstAsset,year:1960,sequence:1,title:'scan one.png'}),

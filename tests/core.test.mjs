@@ -54,7 +54,7 @@ test('restoreProject preserves strict sheet annotations and rejects malformed ma
     {id:'note-1',figureCode:'B',text:'Former tank location',position:{lat:43.65,lng:-79.38},target:null,mask:true},
     {id:'note-2',figureCode:'D',text:'Approximate contact',position:{lat:43.651,lng:-79.381},target:{lat:43.652,lng:-79.382},mask:true}
   ];
-  assert.deepEqual(core.restoreProject(project).annotations,project.annotations);
+  assert.deepEqual(core.restoreProject(project).annotations,project.annotations.map(annotation=>({...annotation,fontSize:12,rotationDegrees:0})));
   for(const annotation of [
     {...project.annotations[0],figureCode:'H'},
     {...project.annotations[0],text:''},
@@ -63,6 +63,26 @@ test('restoreProject preserves strict sheet annotations and rejects malformed ma
     {...project.annotations[0],unexpected:true}
   ]){
     assert.throws(()=>core.restoreProject({...project,annotations:[annotation]}),/annotation|markup|text|position|figure/i);
+  }
+});
+
+test('restoreProject migrates annotation styling and preserves bounded text rotation and size',()=>{
+  const legacy=createProject();legacy.annotations=[{id:'note-1',figureCode:'A',text:'Tank',position:{lat:43.7,lng:-79.3},target:null,mask:true}];
+  const migrated=core.restoreProject(legacy);
+  assert.deepEqual(migrated.annotations[0],{...legacy.annotations[0],fontSize:12,rotationDegrees:0});
+  const styled={...legacy.annotations[0],fontSize:24,rotationDegrees:-37.5};
+  assert.deepEqual(core.restoreProject({...legacy,annotations:[styled]}).annotations[0],styled);
+  for(const annotation of [{...styled,fontSize:5},{...styled,fontSize:49},{...styled,rotationDegrees:181},{...styled,rotationDegrees:NaN}])
+    assert.throws(()=>core.restoreProject({...legacy,annotations:[annotation]}),/annotation|size|rotation/i);
+});
+
+test('restoreProject keeps a finite normalized bearing for every figure',()=>{
+  const project=createProject();project.figures.A.rotationDegrees=42.5;
+  assert.equal(core.restoreProject(project).figures.A.rotationDegrees,42.5);
+  assert.equal(core.restoreProject(createProject()).figures.A.rotationDegrees,0);
+  for(const rotationDegrees of [NaN,Infinity,-1,360]){
+    const invalid=createProject();invalid.figures.A.rotationDegrees=rotationDegrees;
+    assert.throws(()=>core.restoreProject(invalid),/figure.*rotation|figure settings/i);
   }
 });
 
@@ -75,7 +95,7 @@ test('new project keeps project number blank and restores a profile snapshot',()
   p.companyProfileSnapshot=snapshotCompanyProfile(validProfile);
   const restored=core.restoreProject(p);
   assert.equal(restored.companyProfileSnapshot.companyName,'ABC Engineering');
-  assert.equal(restored.schemaVersion,6);
+  assert.equal(restored.schemaVersion,7);
 });
 
 test('project branding is captured once, required for output, and changes only through explicit apply',()=>{
@@ -132,7 +152,7 @@ test('restoreProject validates approved historical items and preserves duplicate
   assert.deepEqual(restored.historical.map(value=>[value.id,value.sequence]),[
     ['74f14168-4de6-4c5f-88f4-87db8ec731c2',2],['9833e469-c7e8-4ef1-84f1-b89c608c2126',1]
   ]);
-  assert.equal(restored.schemaVersion,6);
+  assert.equal(restored.schemaVersion,7);
   assert.equal(restored.historicalSequenceCounters['1972'],2);
 
   project.historical.push(item('3caa1022-b2e7-4c63-8ca8-12f4845e1be1',2));
@@ -174,7 +194,7 @@ test('restoreProject keeps legacy official approvals but marks their missing ide
   project.historical=[{id:'74f14168-4de6-4c5f-88f4-87db8ec731c2',year:1972,sequence:1,title:'Legacy flight',mode:'official',providerId:'toronto',sourceUrl:HISTORICAL_SOURCE,
     licenseUrl:'https://open.toronto.ca/open-data-licence/',attribution:'City of Toronto',policy:'exportable',resolutionMeters:null,bounds:{...HISTORICAL_BOUNDS},placement:null,assetId:null,
     officialExport:{kind:'arcgis-export',url:`${HISTORICAL_SOURCE}/export`,layer:null,maxWidth:4096,maxHeight:4096},createdAt:stamp,updatedAt:stamp}];
-  const restored=core.restoreProject(project),descriptor={kind:'arcgis-export',url:`${HISTORICAL_SOURCE}/export`,layer:null,maxWidth:4096,maxHeight:4096,resultId:null,coverage:null,preview:null};assert.equal(restored.schemaVersion,6);assert.deepEqual(restored.historical[0].officialExport,descriptor);
+  const restored=core.restoreProject(project),descriptor={kind:'arcgis-export',url:`${HISTORICAL_SOURCE}/export`,layer:null,maxWidth:4096,maxHeight:4096,resultId:null,coverage:null,preview:null};assert.equal(restored.schemaVersion,7);assert.deepEqual(restored.historical[0].officialExport,descriptor);
   assert.deepEqual(core.restoreProject(structuredClone(restored)).historical[0].officialExport,descriptor,'the explicit legacy marker survives save and reload without becoming trusted');
 });
 
