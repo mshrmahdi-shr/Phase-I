@@ -1,3 +1,4 @@
+import {fetchYorkSheet} from './imagery/york-export.mjs';
 import {figureBounds,restoreProject,validHistoricalA3Bounds} from './core.mjs';
 import {decodeManualImage,parseWorldFile} from './imagery/manual-image.mjs';
 import {createCanvasImageOverlay} from './imagery/canvas-overlay.mjs';
@@ -154,7 +155,7 @@ function pointInConvex(point,polygon){
 
 export function createHistoricalImageryUI({
   document,map,L,assetStore,providers,getProject,saveProject,onChanged=()=>{},fetchImpl=globalThis.fetch,
-  decodeImage=decodeManualImage,overlayFactory=createCanvasImageOverlay,confirm=message=>globalThis.confirm(message),
+  onYorkSheetsReady=()=>{},decodeImage=decodeManualImage,overlayFactory=createCanvasImageOverlay,confirm=message=>globalThis.confirm(message),
   hashBlob=sha256,isAssetReferencedOutsideHistorical=()=>false,uuid:uuidFactory=()=>globalThis.crypto?.randomUUID?.(),now=()=>new Date().toISOString()
 }={}){
   if(!document||!map||!L||!assetStore||typeof getProject!=='function'||typeof saveProject!=='function'||typeof isAssetReferencedOutsideHistorical!=='function'||!Array.isArray(providers))fail('Historical imagery UI dependencies are incomplete.');
@@ -162,12 +163,14 @@ export function createHistoricalImageryUI({
   const providerById=new Map(providers.map(provider=>[provider.id,provider]));
   const ids=['historicalDialog','closeHistorical','historicalOfficialMode','historicalManualMode','historicalOfficialPanel','historicalManualPanel','historicalYear','searchHistorical','cancelHistoricalSearch','historicalSearchProgress','historicalProviderErrors','showAllHistorical','manualHistoricalYear','manualHistoricalFile','manualWorldFile','manualWorldCrs','manualCitation','manualSourceUrl','manualPermission','previewManualHistorical','manualPlacementControls','manualScaleCalibration','manualScaleImageFrame','manualScaleImage','manualScaleLine','manualScaleStroke','manualScaleDistance','applyManualScale','resetManualScalePoints','manualScaleStatus','manualCenterLat','manualCenterLng','manualGroundWidth','manualGroundHeight','manualRotation','applyManualPlacement','drawManualExtent','historicalCropControls','historicalCropTitle','useHistoricalCrop','resetHistoricalCrop','cancelHistoricalCrop','commitHistorical','historicalViewControls','cancelHistoricalView','historicalStatus','historicalCropFrame','historicalApprovedList','aerialCount'];
   ids.push('manualImageName');
+  ids.push('yorkYearRows','yorkPermission','buildYorkSheets','fitYorkSite');
   ids.push('historicalYorkPanel','historicalYorkStatus','historicalYorkYear','historicalYorkPrev','historicalYorkNext','historicalYorkReload','historicalYorkTimeline','historicalYorkTimelineMin','historicalYorkTimelineMax');
   const elements=Object.fromEntries(ids.map(id=>{const element=document.getElementById(id);if(!element)fail(`Historical imagery UI is missing #${id}.`);return [id,element];}));
   const $=id=>elements[id],WindowAbortController=document.defaultView?.AbortController||globalThis.AbortController,bindings=new WindowAbortController();
   let alive=true,open=false,mode='official',lastFocus=null,searchController=null,searchGeneration=0,previewGeneration=0,refreshGeneration=0,mutationGeneration=0,mutationController=null;
   let results=new Map(),errors=new Map(),requestedYear=null,active=null,pending=Promise.resolve(),mutating=false,extentPoints=[];
   let yorkYears=null,yorkController=null,yorkGeneration=0;
+  const selectedYorkYears=new Set();let yorkSiteKey=null;
 
   function track(operation){const current=Promise.resolve(operation).catch(error=>{if(!aborted(error))showStatus(error.message,'error');});pending=current;return current;}
   function showStatus(message,kind=''){$('historicalStatus').textContent=message||'';$('historicalStatus').dataset.kind=kind;}
@@ -229,18 +232,30 @@ export function createHistoricalImageryUI({
   }
   function showCrop(item){syncCropFrame();$('historicalDialog').classList.add('historical-cropping');$('historicalCropControls').hidden=false;$('historicalCropFrame').hidden=false;$('commitHistorical').textContent=item?'Update approved crop':'Add to package';$('commitHistorical').disabled=true;$('useHistoricalCrop').focus();}
 
+  function updateYorkButton(){
+    const button=$('buildYorkSheets');button.textContent=`Create A3 sheets (${selectedYorkYears.size})`;
+    button.disabled=!selectedYorkYears.size||!$('yorkPermission').checked;
+  }
   function renderYorkYears(){
     const location=getProject().location,panel=$('historicalYorkPanel'),select=$('historicalYorkYear'),timeline=$('historicalYorkTimeline');
+    const siteKey=location?`${location.lat},${location.lng}`:null;
+    if(siteKey!==yorkSiteKey){selectedYorkYears.clear();$('yorkPermission').checked=false;yorkSiteKey=siteKey;}
     panel.hidden=!nearYork(location);if(panel.hidden)return;
     const available=yorkYears?yorkYearsAtSite(yorkYears,location):[];
-    const previous=select.value,enteredYear=$('historicalYear').value;
-    const requested=enteredYear?Number(enteredYear):available.at(-1)?.year;
+    const previous=select.value;
     select.replaceChildren(...available.map(item=>{const option=document.createElement('option');option.value=String(item.year);option.textContent=String(item.year);return option;}));
-    if(available.length){select.value=available.some(item=>String(item.year)===previous)?previous:String(available.reduce((best,item)=>Math.abs(item.year-requested)<Math.abs(best.year-requested)?item:best).year);}
-    timeline.max=String(Math.max(0,available.length-1));timeline.value=String(Math.max(0,select.selectedIndex));timeline.disabled=!available.length;
-    $('historicalYorkTimelineMin').textContent=String(available[0]?.year||1954);$('historicalYorkTimelineMax').textContent=String(available.at(-1)?.year||2026);
-    select.disabled=!available.length;$('historicalYorkPrev').disabled=!available.length;$('historicalYorkNext').disabled=!available.length;
-    $('historicalYorkStatus').textContent=yorkYears?(available.length?`${available.length} years near SITE`:'No listed year covers this SITE'):'Loading available years…';
+    if(available.length)select.value=available.some(item=>String(item.year)===previous)?previous:String(available[0].year);
+    timeline.max=String(Math.max(0,available.length-1));timeline.value=String(Math.max(0,select.selectedIndex));
+    const host=$('yorkYearRows');host.replaceChildren();
+    for(const item of available){
+      const row=document.createElement('tr'),check=document.createElement('input'),preview=document.createElement('button');
+      check.type='checkbox';check.checked=selectedYorkYears.has(item.year);check.setAttribute('aria-label',`Select ${item.year}`);
+      check.addEventListener('change',()=>{if(check.checked)selectedYorkYears.add(item.year);else selectedYorkYears.delete(item.year);updateYorkButton();});
+      preview.type='button';preview.textContent='Preview';preview.addEventListener('click',()=>{try{select.value=String(item.year);previewYork();}catch(error){showStatus(error.message,'error');}});
+      const first=document.createElement('td'),year=document.createElement('td'),last=document.createElement('td');first.append(check);year.textContent=String(item.year);last.append(preview);row.append(first,year,last);host.append(row);
+    }
+    $('historicalYorkStatus').textContent=yorkYears?(available.length?`${available.length} available years · select any number`:'No listed year covers this SITE'):'Loading available years…';
+    updateYorkButton();
   }
 
   async function fetchYorkYears(){
@@ -251,6 +266,7 @@ export function createHistoricalImageryUI({
       const years=await loadYorkYears({fetchImpl,signal:controller.signal,Parser:document.defaultView?.DOMParser});
       if(!alive||generation!==yorkGeneration||controller.signal.aborted)return;
       yorkYears=years;renderYorkYears();
+      if(open&&years.length&&!active&&$('historicalYorkYear').value)previewYork();
     }catch(error){if(alive&&generation===yorkGeneration){$('historicalYorkStatus').textContent=`Year list unavailable: ${error.message}`;}}
     finally{clearTimeout(timer);if(yorkController===controller)yorkController=null;}
   }
@@ -272,6 +288,7 @@ export function createHistoricalImageryUI({
     layer.addTo(map);
     if(first)map.fitBounds(boundsPair(resetBoundsFor(null)),{animate:false});
     $('historicalDialog').classList.add('historical-york-viewing');
+    $('historicalCropFrame').hidden=false;syncCropFrame();
     $('historicalYorkStatus').textContent=`Loading ${year} imagery…`;
   }
 
@@ -581,6 +598,47 @@ export function createHistoricalImageryUI({
 
   function resetCrop(){requireInteractive();if(!active)fail('Open an image before resetting the crop.');map.fitBounds(boundsPair(resetBoundsFor(active.item)),{animate:false,padding:[0,0]});active.crop=null;$('commitHistorical').disabled=true;showStatus('Crop reset to SITE. Choose Use current crop to approve it.');}
 
+  async function buildYorkSheets(){
+    requireInteractive();
+    if(!$('yorkPermission').checked||!selectedYorkYears.size)fail('Select years and confirm reproduction permission first.');
+    const project=getProject(),bounds=currentCropBounds(map);
+    if(!project.location||!containsSite(bounds,project.location)||!validHistoricalA3Bounds(bounds))fail('Fit the A3 frame around SITE before creating sheets.');
+    const choices=yorkYearsAtSite(yorkYears||[],project.location).filter(item=>selectedYorkYears.has(item.year));
+    if(!choices.length)fail('No selected York years cover this SITE.');
+    const session=active?.kind==='york'?active:null;
+    if(!session)fail('Preview a York year before creating sheets.');
+    const operation=beginMutation(session);let saved=0;const errors=[],savedIds=[];
+    try{
+      for(const item of choices){
+        let assetId=null;
+        try{
+          requireMutation(operation);showStatus(`Preparing ${item.year} · ${saved} saved…`);
+          const signal=AbortSignal.any([operation.controller.signal,AbortSignal.timeout(45000)]);
+          const image=await fetchYorkSheet(item,bounds,{fetchImpl,document,signal});
+          requireMutation(operation);
+          if(image.blob.size>MAX_HISTORICAL_ASSET_BYTES)fail('York image exceeds the storage limit.');
+          const id=uuid(uuidFactory),stamp=iso(now);assetId=uuid(uuidFactory);
+          const digest=await hashBlob(image.blob);requireMutation(operation);
+          if(!/^[a-f0-9]{64}$/.test(digest))fail('Invalid image hash.');
+          await assetStore.put({metadata:{id:assetId,kind:'historical-image',mime:image.mime,size:image.blob.size,width:image.width,height:image.height,sha256:digest,createdAt:stamp},blob:image.blob});
+          const placement=placementFromExtent({bounds,width:image.width,height:image.height});
+          await persistHistoricalMutation({operation,id,expectedItem:null,apply(candidate){
+            const sequence=nextSequence(candidate,item.year);
+            const record=manualItem({id,assetId,year:item.year,sequence,title:`York Region aerial imagery ${item.year}`,citation:'The Regional Municipality of York; reproduction permission confirmed by operator',sourceUrl:item.url,bounds:{...bounds},placement,createdAt:stamp});
+            candidate.historical.push(record);candidate.historicalSequenceCounters[item.year]=sequence;
+          }});
+          saved++;savedIds.push(id);selectedYorkYears.delete(item.year);
+        }catch(error){
+          if(assetId&&!getProject().historical.some(record=>record.assetId===assetId))try{await assetStore.delete(assetId);}catch{}
+          if(aborted(error))throw error;
+          errors.push(`${item.year}: ${error.message}`);
+        }
+      }
+    }finally{endMutation(operation);renderYorkYears();await refresh();}
+    showStatus(`${saved} A3 sheet(s) saved. ${errors.length?errors.join(' · '):'Opening export.'}`,errors.length?'error':'ok');
+    if(savedIds.length&&!errors.length){closeDialog();onYorkSheetsReady(savedIds);}
+  }
+
   async function notifyChanged(project){try{await onChanged(project);}catch{} }
   function historicalItem(project,id){return project.historical?.find(item=>item.id===id)||null;}
   function changedCounters(before,after){
@@ -763,7 +821,7 @@ export function createHistoricalImageryUI({
     $('historicalOfficialMode').setAttribute('aria-selected',String(official));$('historicalManualMode').setAttribute('aria-selected',String(!official));
     (official?$('historicalYear'):$('manualHistoricalYear')).focus();
   }
-  function openDialog(refreshList=true){if(!alive||open)return;open=true;lastFocus=document.activeElement;$('historicalDialog').hidden=false;document.body.classList.add('historical-open');if(refreshList)track(refresh());if(mode==='official'&&nearYork(getProject().location))track(fetchYorkYears());(mode==='official'?$('historicalYear'):$('manualHistoricalYear')).focus();}
+  function openDialog(refreshList=true){if(!alive||open)return;open=true;lastFocus=document.activeElement;$('historicalDialog').hidden=false;document.body.classList.add('historical-open');if(refreshList)track(refresh());if(mode==='official'&&nearYork(getProject().location)){if(yorkYears){renderYorkYears();previewYork();}else track(fetchYorkYears());}(mode==='official'?$('historicalYear'):$('manualHistoricalYear')).focus();}
   function closeDialog(){
     if(!open)return;if(mutating){showStatus('Wait for the current save to finish before closing.','error');return;}searchController?.abort(abortError());yorkController?.abort(abortError());yorkController=null;yorkGeneration++;searchGeneration++;setSearchBusy(false);
     const fallback=document.getElementById('manageHistoricalHeader')||document.getElementById('manageHistorical'),returnTarget=lastFocus?.isConnected&&lastFocus!==document.body&&!lastFocus.disabled?lastFocus:fallback;returnTarget?.focus?.();
@@ -773,6 +831,9 @@ export function createHistoricalImageryUI({
 
   $('closeHistorical').addEventListener('click',closeDialog,{signal:bindings.signal});$('historicalOfficialMode').addEventListener('click',()=>setMode('official'),{signal:bindings.signal});$('historicalManualMode').addEventListener('click',()=>setMode('manual'),{signal:bindings.signal});
   $('searchHistorical').addEventListener('click',()=>track(search()),{signal:bindings.signal});$('cancelHistoricalSearch').addEventListener('click',()=>searchController?.abort(abortError()),{signal:bindings.signal});$('showAllHistorical').addEventListener('click',showAll,{signal:bindings.signal});
+  $('fitYorkSite').addEventListener('click',()=>{try{requireInteractive();map.fitBounds(boundsPair(resetBoundsFor(null)),{animate:false});syncCropFrame();showStatus('A3 frame fitted to SITE.');}catch(error){showStatus(error.message,'error');}},{signal:bindings.signal});
+  $('yorkPermission').addEventListener('change',updateYorkButton,{signal:bindings.signal});
+  $('buildYorkSheets').addEventListener('click',()=>track(buildYorkSheets()),{signal:bindings.signal});
   $('historicalYorkYear').addEventListener('change',()=>{try{$('historicalYorkTimeline').value=String($('historicalYorkYear').selectedIndex);previewYork();}catch(error){showStatus(error.message,'error');}},{signal:bindings.signal});
   $('historicalYorkTimeline').addEventListener('input',()=>{const select=$('historicalYorkYear'),index=Number($('historicalYorkTimeline').value);if(select.options[index])select.selectedIndex=index;},{signal:bindings.signal});
   $('historicalYorkTimeline').addEventListener('change',()=>{try{previewYork();}catch(error){showStatus(error.message,'error');}},{signal:bindings.signal});

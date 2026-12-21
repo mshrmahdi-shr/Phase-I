@@ -120,11 +120,16 @@ test('York year picker previews the complete archive and switches years without 
   const h=harness({project:Object.assign(createProject(),{location:{lat:43.9,lng:-79.5}})});
   h.controller.open();await h.controller.whenIdle();
   const select=h.document.getElementById('historicalYorkYear');
-  assert.equal(select.options[0].value,'1954');assert.equal(select.options.length,27);assert.equal(select.value,'2026');
+  assert.equal(select.options[0].value,'1954');assert.equal(select.options.length,27);assert.equal(select.value,'1954');
   select.value='1954';select.dispatchEvent(new h.dom.window.Event('change',{bubbles:true}));
   assert.match([...h.map.layers][0].getTileUrl({z:16,x:18291,y:23878}),/YR_Imagery1954\/MapServer\/tile\/6\/23878\/18291$/);
   h.document.getElementById('historicalYorkNext').click();
   assert.equal(select.value,'1970');assert.equal(h.map.layers.size,1);
+  assert.equal(h.document.querySelectorAll('#yorkYearRows input[type=checkbox]').length,27);
+  const check=h.document.querySelector('#yorkYearRows input');check.checked=true;check.dispatchEvent(new h.dom.window.Event('change'));
+  assert.equal(h.document.getElementById('buildYorkSheets').textContent,'Create A3 sheets (1)');
+  assert.equal(h.document.getElementById('buildYorkSheets').disabled,true);
+  h.document.getElementById('yorkPermission').click();assert.equal(h.document.getElementById('buildYorkSheets').disabled,false);
   assert.equal(h.saveCalls,0);h.document.getElementById('closeHistorical').click();assert.equal(h.map.layers.size,0);
   h.controller.destroy();h.dom.window.close();
 });

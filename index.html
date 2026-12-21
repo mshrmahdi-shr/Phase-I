@@ -150,11 +150,14 @@
       <section id="historicalOfficialPanel" role="tabpanel">
         <div id="historicalYorkPanel" class="historical-york-panel" hidden>
           <div class="historical-york-heading"><strong>York Region aerial imagery</strong><button id="historicalYorkReload" type="button">Reload years</button><span id="historicalYorkStatus" role="status" aria-live="polite"></span></div>
-          <div class="historical-york-layout">
-            <div class="historical-york-timeline"><output id="historicalYorkTimelineMax">2026</output><input id="historicalYorkTimeline" type="range" min="0" max="0" value="0" step="1" orient="vertical" aria-label="Historical imagery timeline" /><output id="historicalYorkTimelineMin">1954</output></div>
-            <div class="historical-york-actions"><button id="historicalYorkPrev" type="button" aria-label="Previous York Region imagery year">Previous</button><label>Year<select id="historicalYorkYear" aria-label="York Region imagery year"></select></label><button id="historicalYorkNext" type="button" aria-label="Next York Region imagery year">Next</button></div>
+          <div class="york-year-table-wrap">
+            <table class="york-year-table"><thead><tr><th>Select</th><th>Year</th><th>Map</th></tr></thead><tbody id="yorkYearRows"></tbody></table>
           </div>
-          <p>Choose an available archive year from 1954 onward to preview it on the map. York Region imagery cannot be added to PDF or CAD until commercial reproduction rights are confirmed. <a href="https://www.york.ca/york-region/privacy-and-disclaimer/website-terms-use" target="_blank" rel="noopener noreferrer">York Region terms</a></p>
+          <button id="fitYorkSite" type="button">Fit A3 frame to SITE</button>
+          <label class="permission-check"><input id="yorkPermission" type="checkbox" /> I have permission to reproduce the selected York Region imagery in project outputs.</label>
+          <button id="buildYorkSheets" type="button" class="primary">Create A3 sheets (0)</button>
+          <p>The map frame sets the same area for every selected year. Preview a year, adjust the map, then create sheets. Confirm reproduction rights before saving imagery. <a href="https://www.york.ca/york-region/privacy-and-disclaimer/website-terms-use" target="_blank" rel="noopener noreferrer">York Region terms</a></p>
+          <div hidden><select id="historicalYorkYear" aria-label="Preview year"></select><input id="historicalYorkTimeline" type="range" min="0" max="0" value="0" /><output id="historicalYorkTimelineMin"></output><output id="historicalYorkTimelineMax"></output><button id="historicalYorkPrev" type="button">Previous</button><button id="historicalYorkNext" type="button">Next</button></div>
         </div>
         <div class="inline-input"><label>Acquisition year<input id="historicalYear" type="number" min="1850" max="2100" inputmode="numeric" placeholder="1972" /></label><button id="searchHistorical" type="button" class="primary">Search</button><button id="cancelHistoricalSearch" type="button" hidden>Cancel search</button></div>
         <p class="historical-source-help">Government archives are searched automatically when available. For Google Earth historical imagery, open <a href="https://earth.google.com/web/" target="_blank" rel="noopener noreferrer" tabindex="-1">Google Earth</a>, choose the requested year in its time slider, save the permitted view, then use <strong>Manual upload</strong> to place and crop it. Google imagery is not fetched or embedded automatically because its usage terms do not provide a reproducible export endpoint.</p>

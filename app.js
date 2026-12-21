@@ -567,7 +567,10 @@ try{
   if(!migration.migrated)project=migration.project;else status('imageryStatus','Legacy historical imagery was validated and moved to IndexedDB. Export Project for a fresh backup.','ok');
 }catch(error){status('imageryStatus',error.message,'error');status('saveMessage','Legacy imagery was not changed. Export Project now to preserve the original data before retrying.','error');}
 historicalUI=createHistoricalImageryUI({document,map,L,assetStore,providers:HISTORICAL_PROVIDERS,getProject:()=>project,
-  saveProject:persistHistoricalProject,isAssetReferencedOutsideHistorical:id=>companyProfile?.logoAssetId===id||project.companyProfileSnapshot?.logoAssetId===id,onChanged:()=>{preflight?.refresh();exportDialog?.refresh();}});
+  saveProject:persistHistoricalProject,onYorkSheetsReady:ids=>{
+    project.exportPreferences={...project.exportPreferences,codes:[],selection:ids.map(id=>({kind:'historical',id}))};
+    save();exportDialog?.open();
+  },isAssetReferencedOutsideHistorical:id=>companyProfile?.logoAssetId===id||project.companyProfileSnapshot?.logoAssetId===id,onChanged:()=>{preflight?.refresh();exportDialog?.refresh();}});
 async function initializePackageState(next,context={}){
   const normalized=normalizedPackageState(next,{requireProfile:context.phase!=='rollback'});project=normalized.project;companyProfile=normalized.companyProfile;drawingController.cancel();printSession?.close();printBranding=null;locationRevision++;
   for(const kind of ['surficial','bedrock']){geoRequest[kind]++;geo[kind].length=0;geoSource[kind]=null;geoCoverage[kind]=null;geoReady[kind]=false;}
