@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev": "node scripts/dev-server.mjs",
     "test": "node --test --test-isolation=none tests/*.test.mjs",
     "build": "node scripts/build-site.mjs"
   },

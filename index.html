@@ -10,10 +10,9 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand-lockup"><div class="eyebrow">PHASE I ESA</div><h1>Mapping & Figure Generator</h1><span>Ontario figure workspace</span></div>
+  <header class="topbar york-header">
+    <div class="brand-lockup"><div class="eyebrow">PHASE I ESA</div><h1>Discover Site History</h1><span>Ontario mapping &amp; figure workspace</span></div>
     <div class="top-actions">
-      
       <details class="action-menu"><summary>Company &amp; Branding</summary><div class="action-menu-panel">
         <button id="editCompanyProfile">Edit Company Profile</button>
         <button id="applyCompanyTemplate">Apply Template to Project</button>
@@ -33,83 +32,70 @@
       </div>
     </div>
 
-  <main class="app-shell">
-    <aside class="panel project-panel" aria-label="Project workflow">
-      <details class="workflow-card" open>
-        <summary><span><span class="step-number">1</span> Project Setup</span><span id="saveState" class="badge">Browser</span></summary>
-        <div class="workflow-card-body">
-        <label>Project name<input id="projectName" placeholder="Phase I ESA – 92 Orchard Road" /></label>
-        <div class="two-col"><label>Project no.<input id="projectNo" placeholder="AB-12345" /></label><label>Date<input id="projectDate" type="date" /></label></div>
-        <label>Address<div class="inline-input"><input id="address" placeholder="92 Orchard Road, Ajax, ON" /><button id="searchAddress" class="primary">Find</button></div></label>
-        <div id="searchStatus" class="helper">Uses York Region's official address locator and OpenStreetMap. Include the street number for an exact property match.</div>
-        <div id="addressMatches" class="address-matches" hidden><strong>Choose the correct property</strong><div id="addressMatchList"></div><p>For an approximate match, add the street number or use <strong>Set SITE</strong> and click the property on the map.</p></div>
-        <div id="saveMessage" class="helper" role="status">Quick Save stays in this browser. Save an SHR project file for a portable editable copy.</div>
-        </div>
-      </details>
+  <main class="app-shell york-shell">
+    <aside class="panel project-panel york-command-panel" aria-label="Project workflow">
+      <nav class="workspace-tabs" aria-label="Workspace sections">
+        <button type="button" data-workspace-tab="home" aria-selected="true">Home</button>
+        <button type="button" data-workspace-tab="layers" aria-selected="false">Layers</button>
+        <button type="button" data-workspace-tab="tools" aria-selected="false">Tools</button>
+        <button type="button" data-workspace-tab="export" aria-selected="false">Export</button>
+      </nav>
 
-      <details class="workflow-card" open>
-        <summary><span><span class="step-number">2</span> Site Geometry</span><span id="drawState" class="badge">Idle</span></summary>
-        <div class="workflow-card-body">
-        <div class="button-grid"><button id="setSite">Set SITE</button><button id="drawSite">Draw Site Boundary</button><button id="finishDraw">Finish Draw</button><button id="editSiteCorners">Edit SITE Corners</button></div><details class="compact-tools"><summary>Building &amp; geometry tools</summary><div class="button-grid"><button id="drawBuilding">Draw Building</button><button id="editBuildingCorners">Edit Building Corners</button><button id="undoPoint">Undo (Ctrl+Z)</button><button id="redoPoint">Redo (Ctrl+Y)</button><button id="clearGeometry" class="danger-soft">Clear Geometry</button></div></details>
-        <details class="compact-tools"><summary>Drawing help</summary><p class="scope-note">Building outlines appear on Figure B only.</p><p class="helper">Find can load a boundary from the address. If none is available, draw it manually. Left-click adds points; Enter or right-click finishes; Backspace removes the last point; Escape cancels. Drag corner handles to edit. Ctrl+Z undoes; Ctrl+Y redoes.</p></details>
-        </div>
-      </details>
+      <section class="workspace-tab-panel" data-workspace-panel="home">
+        <div class="panel-intro"><h2>Project &amp; property</h2><p>Find the civic address, confirm the property, then prepare the map.</p></div>
+        <section class="york-section">
+          <div class="section-heading"><h3>Project details</h3><span id="saveState" class="badge">Browser</span></div>
+          <label>Project name<input id="projectName" placeholder="Phase I ESA – 92 Orchard Road" /></label>
+          <div class="two-col"><label>Project no.<input id="projectNo" placeholder="AB-12345" /></label><label>Date<input id="projectDate" type="date" /></label></div>
+          <label>Address<div class="inline-input"><input id="address" placeholder="92 Orchard Road, Ajax, ON" /><button id="searchAddress" class="primary">Find</button></div></label>
+          <div id="searchStatus" class="helper">Uses York Region's official address locator and OpenStreetMap. Include the street number for an exact property match.</div>
+          <div id="addressMatches" class="address-matches" hidden><strong>Choose the correct property</strong><div id="addressMatchList"></div><p>For an approximate match, add the street number or use <strong>Set SITE</strong> and click the property on the map.</p></div>
+          <div id="saveMessage" class="helper" role="status">Quick Save stays in this browser. Save an SHR project file for a portable editable copy.</div>
+        </section>
+        <section class="york-section">
+          <div class="section-heading"><h3>Site geometry</h3><span id="drawState" class="badge">Idle</span></div>
+          <div class="button-grid"><button id="setSite">Set SITE</button><button id="drawSite">Draw Site Boundary</button><button id="finishDraw">Finish Draw</button><button id="editSiteCorners">Edit SITE Corners</button></div>
+          <p class="helper">Find can load a boundary from the address. If none is available, draw it manually. Left-click adds points; Enter or right-click finishes; Backspace removes the last point; Escape cancels. Drag corner handles to edit. Ctrl+Z undoes; Ctrl+Y redoes.</p>
+        </section>
+      </section>
 
-      <details class="workflow-card">
-        <summary><span><span class="step-number">3</span> Map Markup</span><span class="badge">Per sheet</span></summary>
-        <div class="workflow-card-body">
-          <label>Annotation text<input id="annotationText" maxlength="300" placeholder="e.g. Former tank location" /></label>
-          <div class="button-grid"><button id="placeText" type="button">Place Text</button><button id="placeLeader" type="button">Text + Arrow</button></div>
-          <details class="compact-tools"><summary>Note options</summary><button id="clearAnnotations" type="button" class="danger-soft">Clear Notes on Active Figure</button></details>
-          <p class="scope-note">Notes are saved to the active figure with a printable white mask. For an arrow, click the arrow point first, then the label position.</p>
-          <div id="annotationStatus" class="helper" role="status">No annotation tool active.</div>
-          <div id="annotationList" class="annotation-list"></div>
-        </div>
-      </details>
+      <section class="workspace-tab-panel" data-workspace-panel="layers" hidden>
+        <div class="panel-intro"><h2>Map layers</h2><p>Choose current, historical and geology sources.</p></div>
+        <section class="york-section featured-layer">
+          <div class="section-heading"><h3>Historical imagery</h3><span class="badge">1954–2026</span></div>
+          <button id="manageHistorical" class="primary wide">Browse historical imagery</button>
+          <div id="imageryStatus" class="helper">Search approved official sources or add a validated local image.</div>
+        </section>
+        <section class="york-section">
+          <div class="section-heading"><h3>Geology</h3><span class="badge">OGS</span></div>
+          <p class="helper">Official OGS Surficial and Bedrock data load automatically after SITE is set.</p>
+          <label>Import KML/KMZ<input id="uploadGeology" type="file" accept=".kml,.kmz,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz" /></label>
+          <label>Dataset type<select id="geologyKind"><option value="surficial">Surficial geology</option><option value="bedrock">Bedrock geology</option></select></label>
+          <button id="editGeologyProvenance" type="button" hidden>Edit custom source details</button>
+          <div id="geologyStatus" class="helper">Locate the property first; official Surficial and Bedrock geology will load automatically.</div>
+        </section>
+        <section class="york-section advanced-layer"><details><summary>Advanced imagery settings</summary><label>Composition DPI<select id="dpi"><option>150</option><option selected>300</option><option value="600">600 (too large for A3)</option></select></label><button id="openEarth">Open site in Google Earth</button><label>Esri API key (this browser only)<input id="esriApiKey" type="password" autocomplete="off" placeholder="Paste only into this field" /></label><button id="saveEsriApiKey" type="button">Save Esri key and reload map</button><div id="esriKeyStatus" class="helper">Optional. The key stays in this browser.</div></details></section>
+      </section>
 
-      <details class="workflow-card">
-        <summary><span><span class="step-number">4</span> Imagery &amp; Map</span><span class="badge">Sources</span></summary>
-        <div class="workflow-card-body">
-        <button id="manageHistorical" class="primary wide">Find or add historical imagery</button>
-        <label>Composition DPI<select id="dpi"><option>150</option><option selected>300</option><option value="600">600 (too large for A3)</option></select></label>
-        <button id="openEarth">Open site in Google Earth</button>
-        <label>Esri API key (this browser only)<input id="esriApiKey" type="password" autocomplete="off" placeholder="Paste only into this field" /></label>
-        <button id="saveEsriApiKey" type="button">Save Esri key and reload map</button>
-        <div id="esriKeyStatus" class="helper">Optional. The key is kept in this browser and is never included in project exports.</div>
-        <div id="imageryStatus" class="helper">Search approved official sources or add a validated local image.</div>
-        </div>
-      </details>
+      <section class="workspace-tab-panel" data-workspace-panel="tools" hidden>
+        <div class="panel-intro"><h2>Map tools</h2><p>Draw, edit and annotate the active figure.</p></div>
+        <section class="york-section"><div class="section-heading"><h3>Drawing</h3><span class="badge">Ctrl+Z</span></div><div class="button-grid"><button id="drawBuilding">Draw Building</button><button id="editBuildingCorners">Edit Building Corners</button><button id="undoPoint">Undo (Ctrl+Z)</button><button id="redoPoint">Redo (Ctrl+Y)</button><button id="clearGeometry" class="danger-soft">Clear Geometry</button></div><p class="scope-note">Building outlines appear on Figure B only.</p></section>
+        <section class="york-section"><div class="section-heading"><h3>Text &amp; markup</h3><span class="badge">Per sheet</span></div><label>Annotation text<input id="annotationText" maxlength="300" placeholder="e.g. Former tank location" /></label><div class="button-grid"><button id="placeText" type="button">Place Text</button><button id="placeLeader" type="button">Text + Arrow</button></div><button id="clearAnnotations" type="button" class="danger-soft wide">Clear notes on active figure</button><p class="scope-note">Notes are saved to the active figure with a printable white mask. For an arrow, click the arrow point first, then the label position.</p><div id="annotationStatus" class="helper" role="status">No annotation tool active.</div><div id="annotationList" class="annotation-list"></div></section>
+      </section>
 
-      <details class="workflow-card">
-        <summary><span><span class="step-number">5</span> Geology</span><span class="badge">OGS</span></summary>
-        <div class="workflow-card-body">
-        <p class="helper">Official OGS MRD128-REV Surficial and MRD126-REV1 Bedrock polygons load automatically after the site location is set. Reload the project if a previous load was interrupted.</p>
-        <label>Or import KML/KMZ<input id="uploadGeology" type="file" accept=".kml,.kmz,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz" /></label>
-        <label>Import dataset type<select id="geologyKind"><option value="surficial">Surficial geology</option><option value="bedrock">Bedrock geology</option></select></label>
-        <button id="editGeologyProvenance" type="button" hidden>Edit custom source details</button>
-        <p class="helper">Official Bedrock: MRD126-REV1 With Lowlands, compiled at 1:250,000. Custom imports keep their own legend and remain available when re-imported.</p>
-        <div id="geologyStatus" class="helper">Locate the property first; official Surficial and Bedrock geology will load automatically.</div>
-        </div>
-      </details>
-
-      <details class="workflow-card" open>
-        <summary><span><span class="step-number">6</span> Save &amp; Export</span><span id="dpiBadge" class="badge">300 DPI</span></summary>
-        <div class="workflow-card-body">
-        <button id="exportPdf" class="primary wide" aria-describedby="exportButtonHelp" title="Open the export checklist to see exactly what is missing">Export PDF / AutoCAD</button>
-        <p id="exportButtonHelp" class="helper export-button-help">If export is unavailable, open the checklist: disabled rows show the exact missing item and the top warning lists all active problems.</p>
-        
-        <details class="compact-tools"><summary>More export options</summary><div class="button-grid"><button id="printA3">Single-sheet A3 preview</button><button id="exportDxf">Export DXF</button></div>
-        <input id="importProjectPackageFile" type="file" accept=".shr,application/x-shr-project,application/zip,.phasei-project.zip" hidden />
-        <div class="legacy-project-tools"><span class="helper">Legacy compatibility</span><div class="button-grid"><button id="exportJson">Export Legacy JSON</button><label for="importJson" class="file-button">Import Legacy JSON<input id="importJson" type="file" accept="application/json,.json" /></label></div></div>
-        </details><div id="printValidation" class="validation-panel" role="alert" hidden></div>
-        <p class="helper">The `.shr` file is the complete editable project: settings, saved figure views, site/building drawings, masked annotations, branding, exact logo, and permitted local historical files. Save it inside the project folder and reopen it whenever revisions are needed. JSON is legacy metadata only.</p>
-        </div>
-      </details>
+      <section class="workspace-tab-panel" data-workspace-panel="export" hidden>
+        <div class="panel-intro"><h2>Figures &amp; output</h2><p>Select a figure, save its view, then export.</p></div>
+        <section class="york-section"><div class="section-heading"><h3>Figure sheets</h3><span class="badge">A3</span></div><button id="manageHistoricalHeader" class="secondary wide">Historical imagery</button><div id="figureList"></div></section>
+        <section class="york-section"><div class="section-heading"><h3>Detected geology</h3><span class="badge" id="geoUnitBadge">—</span></div><div id="geoLegend" class="helper">Select Figure D/E and load the geology source.</div></section>
+        <section class="york-section"><div class="section-heading"><h3>Historical aerials</h3><span class="badge" id="aerialCount">0</span></div><div id="historicalApprovedList" class="helper">No historical imagery approved.</div></section>
+        <section class="york-section output-section"><div class="section-heading"><h3>Save &amp; export</h3><span id="dpiBadge" class="badge">300 DPI</span></div><button id="exportPdf" class="primary wide" aria-describedby="exportButtonHelp" title="Open the export checklist to see exactly what is missing">Export PDF / AutoCAD</button><p id="exportButtonHelp" class="helper export-button-help">Open the checklist to see exactly what is ready or missing.</p><div class="button-grid"><button id="printA3">A3 preview</button><button id="exportDxf">Export DXF</button></div><input id="importProjectPackageFile" type="file" accept=".shr,application/x-shr-project,application/zip,.phasei-project.zip" hidden /><details class="compact-tools"><summary>Legacy compatibility</summary><div class="button-grid"><button id="exportJson">Export Legacy JSON</button><label for="importJson" class="file-button">Import Legacy JSON<input id="importJson" type="file" accept="application/json,.json" /></label></div></details><div id="printValidation" class="validation-panel" role="alert" hidden></div></section>
+      </section>
     </aside>
 
-    <section class="workspace">
-      <div class="map-toolbar"><div class="segmented"><button class="basemap active" data-map="street">Street</button><button class="basemap" data-map="satellite">Satellite</button><button class="basemap" data-map="toporama">Toporama</button></div><div class="coords" id="coords">No site selected</div></div>
+    <section class="workspace york-map-workspace">
+      <div class="map-toolbar york-map-toolbar"><details class="map-action-menu"><summary>I want to…</summary><div><button type="button" data-workspace-target="home">Find a property</button><button type="button" data-workspace-target="layers">Browse layers</button><button type="button" data-open-historical>Historical imagery</button><button type="button" data-workspace-target="tools">Draw or annotate</button><button type="button" data-workspace-target="export">Export figures</button></div></details><div class="coords" id="coords">No site selected</div></div>
       <div id="mapHome" class="map-home"><div id="map"></div><div id="historicalCropFrame" hidden aria-hidden="true"><span>A3 crop</span></div>
+        <div class="york-basemap-picker" aria-label="Basemap selection"><strong>Basemaps</strong><div class="segmented"><button class="basemap active" data-map="street">Street</button><button class="basemap" data-map="satellite">Satellite</button><button class="basemap" data-map="toporama">Toporama</button></div><button type="button" data-open-historical class="historical-map-button">Historical imagery</button></div>
         <div id="annotationQuickEditor" class="annotation-quick-editor" role="dialog" aria-label="Edit selected map text" hidden>
           <div class="annotation-editor-head"><strong>Edit text</strong><button id="closeAnnotationEditor" type="button" aria-label="Close text editor">×</button></div>
           <label>Size <output id="annotationSizeValue">12 px</output><input id="annotationSize" type="range" min="8" max="48" step="1" value="12" /></label>
@@ -118,15 +104,7 @@
         </div>
       </div>
       <div class="map-note" id="mapSourceStatus" role="status"></div>
-      
     </section>
-
-    <aside class="panel figures-panel">
-      <div class="section-heading"><h2>Figure Sheets</h2><span class="badge">A3</span></div><button id="manageHistoricalHeader" class="primary wide">Historical Imagery</button>
-      <div id="figureList"></div>
-      <div class="legend-card"><div class="section-heading"><h3>Detected geology</h3><span class="badge" id="geoUnitBadge">—</span></div><div id="geoLegend" class="helper">Select Figure D/E and load the geology source.</div></div>
-      <div class="aerial-card"><div class="section-heading"><h3>Historical aerials</h3><span class="badge" id="aerialCount">0</span></div><div id="historicalApprovedList" class="helper">No historical imagery approved.</div></div>
-    </aside>
   </main>
 
   <div id="geologyProvenanceDialog" hidden role="dialog" aria-modal="true" aria-labelledby="geologyProvenanceHeading" aria-describedby="geologyProvenanceHelp">
@@ -160,8 +138,8 @@
     </section>
   </div>
 
-  <div id="historicalDialog" hidden role="dialog" aria-modal="true" aria-labelledby="historicalHeading" aria-describedby="historicalHelp">
-    <section class="historical-panel">
+  <div id="historicalDialog" hidden role="dialog" aria-modal="false" aria-labelledby="historicalHeading" aria-describedby="historicalHelp">
+    <section class="historical-panel historical-browser">
       <div class="historical-heading"><div><div class="eyebrow">A3 HISTORICAL FIGURES</div><h2 id="historicalHeading">Historical Imagery</h2></div><button id="closeHistorical" type="button">Close</button></div>
       <p id="historicalHelp">Search curated official metadata or place a local image. Only explicitly exportable sources can be added to the project.</p>
       <div class="historical-modes" role="tablist" aria-label="Historical imagery source">
@@ -171,7 +149,10 @@
       <section id="historicalOfficialPanel" role="tabpanel">
         <div id="historicalYorkPanel" class="historical-york-panel" hidden>
           <div class="historical-york-heading"><strong>York Region aerial imagery</strong><button id="historicalYorkReload" type="button">Reload years</button><span id="historicalYorkStatus" role="status" aria-live="polite"></span></div>
-          <div class="historical-york-actions"><button id="historicalYorkPrev" type="button" aria-label="Previous York Region imagery year">Previous</button><label>Year<select id="historicalYorkYear" aria-label="York Region imagery year"></select></label><button id="historicalYorkNext" type="button" aria-label="Next York Region imagery year">Next</button></div>
+          <div class="historical-york-layout">
+            <div class="historical-york-timeline"><output id="historicalYorkTimelineMax">2026</output><input id="historicalYorkTimeline" type="range" min="0" max="0" value="0" step="1" orient="vertical" aria-label="Historical imagery timeline" /><output id="historicalYorkTimelineMin">1954</output></div>
+            <div class="historical-york-actions"><button id="historicalYorkPrev" type="button" aria-label="Previous York Region imagery year">Previous</button><label>Year<select id="historicalYorkYear" aria-label="York Region imagery year"></select></label><button id="historicalYorkNext" type="button" aria-label="Next York Region imagery year">Next</button></div>
+          </div>
           <p>Choose an available archive year from 1954 onward to preview it on the map. York Region imagery cannot be added to PDF or CAD until commercial reproduction rights are confirmed. <a href="https://www.york.ca/york-region/privacy-and-disclaimer/website-terms-use" target="_blank" rel="noopener noreferrer">York Region terms</a></p>
         </div>
         <div class="inline-input"><label>Acquisition year<input id="historicalYear" type="number" min="1850" max="2100" inputmode="numeric" placeholder="1972" /></label><button id="searchHistorical" type="button" class="primary">Search</button><button id="cancelHistoricalSearch" type="button" hidden>Cancel search</button></div>

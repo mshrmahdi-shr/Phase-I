@@ -38,6 +38,18 @@ test('index exposes the core Phase I workflow controls', () => {
   assert.match(html,/white mask/i);
 });
 
+test('workspace uses a York Region style map-first shell',()=>{
+  const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  const document=new JSDOM(html).window.document;
+  assert.ok(document.querySelector('.york-header'),'missing York-style blue application header');
+  assert.equal(document.querySelectorAll('[data-workspace-tab]').length,4,'workspace should expose four primary tabs');
+  assert.ok(document.querySelector('.map-action-menu'),'missing map action menu');
+  assert.ok(document.querySelector('.york-basemap-picker'),'missing map-first basemap picker');
+  assert.ok(document.getElementById('historicalYorkTimeline'),'missing historical imagery timeline');
+  assert.ok(document.querySelector('#historicalDialog .historical-browser'),'historical imagery should use a map-side browser');
+  assert.equal(document.querySelector('.figures-panel'),null,'legacy permanent right rail should be removed');
+});
+
 test('app wires the current historical provider registry and asset store into PDF planning',()=>{
   const source=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8');
   assert.match(source,/const HISTORICAL_PROVIDERS=Object\.freeze\(\[ONTARIO_IMAGERY_PROVIDER,TORONTO_IMAGERY_PROVIDER,OTTAWA_IMAGERY_PROVIDER,NAPL_IMAGERY_PROVIDER,ESRI_WAYBACK_PROVIDER\]\)/);

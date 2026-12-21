@@ -162,7 +162,7 @@ export function createHistoricalImageryUI({
   const providerById=new Map(providers.map(provider=>[provider.id,provider]));
   const ids=['historicalDialog','closeHistorical','historicalOfficialMode','historicalManualMode','historicalOfficialPanel','historicalManualPanel','historicalYear','searchHistorical','cancelHistoricalSearch','historicalSearchProgress','historicalProviderErrors','showAllHistorical','manualHistoricalYear','manualHistoricalFile','manualWorldFile','manualWorldCrs','manualCitation','manualSourceUrl','manualPermission','previewManualHistorical','manualPlacementControls','manualScaleCalibration','manualScaleImageFrame','manualScaleImage','manualScaleLine','manualScaleStroke','manualScaleDistance','applyManualScale','resetManualScalePoints','manualScaleStatus','manualCenterLat','manualCenterLng','manualGroundWidth','manualGroundHeight','manualRotation','applyManualPlacement','drawManualExtent','historicalCropControls','historicalCropTitle','useHistoricalCrop','resetHistoricalCrop','cancelHistoricalCrop','commitHistorical','historicalViewControls','cancelHistoricalView','historicalStatus','historicalCropFrame','historicalApprovedList','aerialCount'];
   ids.push('manualImageName');
-  ids.push('historicalYorkPanel','historicalYorkStatus','historicalYorkYear','historicalYorkPrev','historicalYorkNext','historicalYorkReload');
+  ids.push('historicalYorkPanel','historicalYorkStatus','historicalYorkYear','historicalYorkPrev','historicalYorkNext','historicalYorkReload','historicalYorkTimeline','historicalYorkTimelineMin','historicalYorkTimelineMax');
   const elements=Object.fromEntries(ids.map(id=>{const element=document.getElementById(id);if(!element)fail(`Historical imagery UI is missing #${id}.`);return [id,element];}));
   const $=id=>elements[id],WindowAbortController=document.defaultView?.AbortController||globalThis.AbortController,bindings=new WindowAbortController();
   let alive=true,open=false,mode='official',lastFocus=null,searchController=null,searchGeneration=0,previewGeneration=0,refreshGeneration=0,mutationGeneration=0,mutationController=null;
@@ -230,13 +230,15 @@ export function createHistoricalImageryUI({
   function showCrop(item){syncCropFrame();$('historicalDialog').classList.add('historical-cropping');$('historicalCropControls').hidden=false;$('historicalCropFrame').hidden=false;$('commitHistorical').textContent=item?'Update approved crop':'Add to package';$('commitHistorical').disabled=true;$('useHistoricalCrop').focus();}
 
   function renderYorkYears(){
-    const location=getProject().location,panel=$('historicalYorkPanel'),select=$('historicalYorkYear');
+    const location=getProject().location,panel=$('historicalYorkPanel'),select=$('historicalYorkYear'),timeline=$('historicalYorkTimeline');
     panel.hidden=!nearYork(location);if(panel.hidden)return;
     const available=yorkYears?yorkYearsAtSite(yorkYears,location):[];
     const previous=select.value,enteredYear=$('historicalYear').value;
     const requested=enteredYear?Number(enteredYear):available.at(-1)?.year;
     select.replaceChildren(...available.map(item=>{const option=document.createElement('option');option.value=String(item.year);option.textContent=String(item.year);return option;}));
     if(available.length){select.value=available.some(item=>String(item.year)===previous)?previous:String(available.reduce((best,item)=>Math.abs(item.year-requested)<Math.abs(best.year-requested)?item:best).year);}
+    timeline.max=String(Math.max(0,available.length-1));timeline.value=String(Math.max(0,select.selectedIndex));timeline.disabled=!available.length;
+    $('historicalYorkTimelineMin').textContent=String(available[0]?.year||1954);$('historicalYorkTimelineMax').textContent=String(available.at(-1)?.year||2026);
     select.disabled=!available.length;$('historicalYorkPrev').disabled=!available.length;$('historicalYorkNext').disabled=!available.length;
     $('historicalYorkStatus').textContent=yorkYears?(available.length?`${available.length} years near SITE`:'No listed year covers this SITE'):'Loading available years…';
   }
@@ -275,7 +277,7 @@ export function createHistoricalImageryUI({
 
   function stepYork(direction){
     const select=$('historicalYorkYear'),next=Math.min(select.options.length-1,Math.max(0,select.selectedIndex+direction));
-    if(next<0)return;select.selectedIndex=next;previewYork();select.focus();
+    if(next<0)return;select.selectedIndex=next;$('historicalYorkTimeline').value=String(next);previewYork();select.focus();
   }
 
   function officialPreviewLayer(result){
@@ -771,7 +773,9 @@ export function createHistoricalImageryUI({
 
   $('closeHistorical').addEventListener('click',closeDialog,{signal:bindings.signal});$('historicalOfficialMode').addEventListener('click',()=>setMode('official'),{signal:bindings.signal});$('historicalManualMode').addEventListener('click',()=>setMode('manual'),{signal:bindings.signal});
   $('searchHistorical').addEventListener('click',()=>track(search()),{signal:bindings.signal});$('cancelHistoricalSearch').addEventListener('click',()=>searchController?.abort(abortError()),{signal:bindings.signal});$('showAllHistorical').addEventListener('click',showAll,{signal:bindings.signal});
-  $('historicalYorkYear').addEventListener('change',()=>{try{previewYork();}catch(error){showStatus(error.message,'error');}},{signal:bindings.signal});
+  $('historicalYorkYear').addEventListener('change',()=>{try{$('historicalYorkTimeline').value=String($('historicalYorkYear').selectedIndex);previewYork();}catch(error){showStatus(error.message,'error');}},{signal:bindings.signal});
+  $('historicalYorkTimeline').addEventListener('input',()=>{const select=$('historicalYorkYear'),index=Number($('historicalYorkTimeline').value);if(select.options[index])select.selectedIndex=index;},{signal:bindings.signal});
+  $('historicalYorkTimeline').addEventListener('change',()=>{try{previewYork();}catch(error){showStatus(error.message,'error');}},{signal:bindings.signal});
   $('historicalYorkPrev').addEventListener('click',()=>{try{stepYork(-1);}catch(error){showStatus(error.message,'error');}},{signal:bindings.signal});
   $('historicalYorkNext').addEventListener('click',()=>{try{stepYork(1);}catch(error){showStatus(error.message,'error');}},{signal:bindings.signal});
   $('historicalYorkReload').addEventListener('click',()=>{yorkYears=null;track(fetchYorkYears());},{signal:bindings.signal});
