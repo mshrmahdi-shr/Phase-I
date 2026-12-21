@@ -48,6 +48,9 @@ test('workspace uses a York Region style map-first shell',()=>{
   assert.ok(document.getElementById('historicalYorkTimeline'),'missing historical imagery timeline');
   assert.ok(document.querySelector('#historicalDialog .historical-browser'),'historical imagery should use a map-side browser');
   assert.equal(document.querySelector('.figures-panel'),null,'legacy permanent right rail should be removed');
+  const exportPanel=document.querySelector('[data-workspace-panel="export"]');
+  assert.equal(exportPanel.querySelector('.york-section'),document.querySelector('.output-section'),'primary export controls should appear before figure cards');
+  assert.ok(document.querySelector('[data-close-workspace]'),'mobile workspace needs an explicit return-to-map control');
 });
 
 test('app wires the current historical provider registry and asset store into PDF planning',()=>{

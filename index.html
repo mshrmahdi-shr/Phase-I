@@ -40,6 +40,7 @@
         <button type="button" data-workspace-tab="tools" aria-selected="false">Tools</button>
         <button type="button" data-workspace-tab="export" aria-selected="false">Export</button>
       </nav>
+      <button type="button" class="close-workspace-panel" data-close-workspace aria-label="Close tools and return to map">View map</button>
 
       <section class="workspace-tab-panel" data-workspace-panel="home">
         <div class="panel-intro"><h2>Project &amp; property</h2><p>Find the civic address, confirm the property, then prepare the map.</p></div>
@@ -85,10 +86,10 @@
 
       <section class="workspace-tab-panel" data-workspace-panel="export" hidden>
         <div class="panel-intro"><h2>Figures &amp; output</h2><p>Select a figure, save its view, then export.</p></div>
+        <section class="york-section output-section"><div class="section-heading"><h3>Save &amp; export</h3><span id="dpiBadge" class="badge">300 DPI</span></div><button id="exportPdf" class="primary wide" aria-describedby="exportButtonHelp" title="Open the export checklist to see exactly what is missing">Export PDF / AutoCAD</button><p id="exportButtonHelp" class="helper export-button-help">Open the checklist to see exactly what is ready or missing.</p><div class="button-grid"><button id="printA3">A3 preview</button><button id="exportDxf">Export DXF</button></div><input id="importProjectPackageFile" type="file" accept=".shr,application/x-shr-project,application/zip,.phasei-project.zip" hidden /><details class="compact-tools"><summary>Legacy compatibility</summary><div class="button-grid"><button id="exportJson">Export Legacy JSON</button><label for="importJson" class="file-button">Import Legacy JSON<input id="importJson" type="file" accept="application/json,.json" /></label></div></details><div id="printValidation" class="validation-panel" role="alert" hidden></div></section>
         <section class="york-section"><div class="section-heading"><h3>Figure sheets</h3><span class="badge">A3</span></div><button id="manageHistoricalHeader" class="secondary wide">Historical imagery</button><div id="figureList"></div></section>
         <section class="york-section"><div class="section-heading"><h3>Detected geology</h3><span class="badge" id="geoUnitBadge">—</span></div><div id="geoLegend" class="helper">Select Figure D/E and load the geology source.</div></section>
         <section class="york-section"><div class="section-heading"><h3>Historical aerials</h3><span class="badge" id="aerialCount">0</span></div><div id="historicalApprovedList" class="helper">No historical imagery approved.</div></section>
-        <section class="york-section output-section"><div class="section-heading"><h3>Save &amp; export</h3><span id="dpiBadge" class="badge">300 DPI</span></div><button id="exportPdf" class="primary wide" aria-describedby="exportButtonHelp" title="Open the export checklist to see exactly what is missing">Export PDF / AutoCAD</button><p id="exportButtonHelp" class="helper export-button-help">Open the checklist to see exactly what is ready or missing.</p><div class="button-grid"><button id="printA3">A3 preview</button><button id="exportDxf">Export DXF</button></div><input id="importProjectPackageFile" type="file" accept=".shr,application/x-shr-project,application/zip,.phasei-project.zip" hidden /><details class="compact-tools"><summary>Legacy compatibility</summary><div class="button-grid"><button id="exportJson">Export Legacy JSON</button><label for="importJson" class="file-button">Import Legacy JSON<input id="importJson" type="file" accept="application/json,.json" /></label></div></details><div id="printValidation" class="validation-panel" role="alert" hidden></div></section>
       </section>
     </aside>
 

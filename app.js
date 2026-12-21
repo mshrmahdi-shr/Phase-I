@@ -589,6 +589,7 @@ function selectWorkspaceTab(name){
 for(const button of document.querySelectorAll('[data-workspace-tab]'))button.addEventListener('click',()=>selectWorkspaceTab(button.dataset.workspaceTab));
 for(const button of document.querySelectorAll('[data-workspace-target]'))button.addEventListener('click',()=>{selectWorkspaceTab(button.dataset.workspaceTarget);button.closest('details')?.removeAttribute('open');});
 for(const button of document.querySelectorAll('[data-open-historical]'))button.addEventListener('click',()=>{button.closest('details')?.removeAttribute('open');openHistorical();});
+for(const button of document.querySelectorAll('[data-close-workspace]'))button.addEventListener('click',()=>document.querySelector('.york-command-panel')?.classList.remove('is-open'));
 sync();autoLoadOfficialGeology();await companyDialog.refresh();if(!companyProfile)status('saveMessage','Complete the Company Profile only when you are ready to create PDF/CAD outputs.');else if(!project.companyProfileSnapshot)status('saveMessage','This legacy project has no assigned branding. Review the reusable Company Profile, then choose Apply Current Template to Project before creating outputs.','error');
 
 async function loadAppVersion(){
